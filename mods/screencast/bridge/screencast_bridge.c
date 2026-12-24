@@ -57,6 +57,7 @@
 #define FIRST_CLIENT_S TG_LIMIT_SCREENCAST_FIRST_CLIENT_S      /* a PC opens the stream and says HELO within this each */
 #define TAKEOVER_S TG_LIMIT_SCREENCAST_TAKEOVER_S              /* an older Screen Cast bridge has this long to exit */
 #define SEND_STALL_MS TG_LIMIT_SCREENCAST_SEND_STALL_MS        /* the PC stopped reading: the session ends */
+#define LINK_SNDBUF (256 * 1024)  /* upstream 0.6.0: keep core.link's pump from stalling the stream */
 #define DRONE_DEFAULT_SCALE 2
 #define DRONE_DEFAULT_FPS 30
 #define CONFIG_MAX 4096
@@ -753,6 +754,11 @@ static int serve_link(void) {
     do g_cfd = tg_stream_accept(sls, 200); while (g_cfd < 0 && (errno == ETIMEDOUT || errno == EINTR) && !g_exit && now_us() < deadline);
     close(sls);
     if (g_cfd >= 0) {
+        int want = LINK_SNDBUF, got = 0;
+        socklen_t len = sizeof got;
+        if (setsockopt(g_cfd, SOL_SOCKET, SO_SNDBUF, &want, sizeof want) == 0)
+            getsockopt(g_cfd, SOL_SOCKET, SO_SNDBUF, &got, &len);
+        vlog("link stream send buffer %d KB", got / 1024);
         session();
         close_stream();
         close(g_cfd);

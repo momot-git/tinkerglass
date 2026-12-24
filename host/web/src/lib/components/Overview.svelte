@@ -24,16 +24,25 @@
   const installedRam = $derived(!!app.status?.ram);
   let marketplace = $state<InstalledMods | null>(null);
   let marketplaceError = $state("");
+  let marketKey = "";
   $effect(() => {
     const g = app.g, dir = installedDir;
-    void installedRam;
-    marketplace = null;
-    marketplaceError = "";
-    if (!g || !dir) return;
+    const key = `${dir ?? ""}:${installedRam ? 1 : 0}`;
+    if (!g || !dir) return;   // keep the last snapshot: the scan panel stops on unmount
+    if (key !== marketKey) {
+      marketKey = key;
+      marketplace = null;
+      marketplaceError = "";
+    }
     let active = true;
     const read = readInstalledMods(g);
-    read.then((snapshot) => { if (active) marketplace = snapshot; },
-      (error) => { if (active) marketplaceError = error instanceof Error ? error.message : String(error); });
+    read.then((snapshot) => {
+      if (!active) return;
+      marketplace = snapshot;
+      marketplaceError = "";
+    }, (error) => {
+      if (active) marketplaceError = error instanceof Error ? error.message : String(error);
+    });
     return () => { active = false; };
   });
   // lost: the page has no connection (what `s` says is the last sighting); the goggles keep going
