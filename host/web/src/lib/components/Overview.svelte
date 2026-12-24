@@ -64,9 +64,12 @@
     void goto(resolve("/app/install"));
   };
   const without = (_id: string) => { openInstall("install"); };
+  // Installed from this bundle: the bundle carries the fork's own mod changes, so go straight
+  // from it; the marketplace plan would replace those local mods with catalog releases.
+  const fromBundle = $derived(!!marketplace && marketplace.mods.length > 0 && marketplace.mods.every((mod) => !!mod.local));
   // a full install of the installed mods (a new version, switched as a whole: no half-updated mix)
   const update = (ram: boolean) => {
-    if (installedMods.length) openInstall("marketplace");
+    if (installedMods.length && !fromBundle) openInstall("marketplace");
     else void app.install(app.update?.selection ?? app.selection(), { ram });
   };
   const upd = $derived(app.update);
@@ -183,9 +186,17 @@
       <div class="upd-head">
         <div class="upd-copy">
           <strong>{upd.from !== upd.to ? t("Update available: {from} → {to}", { from: upd.from, to: upd.to }) : t("Update available")}</strong>
-          {#if installedMods.length}<span>{app.backend.ram ? t("Review the update and choose a permanent install or a try.") : t("Review the update before it is installed.")}</span>{/if}
+          {#if installedMods.length && fromBundle}
+            <span>{app.bootState === "on" ? t("Everything is installed anew, as one piece. Your settings and start at power-on stay as they are.") : t("Everything is installed anew, as one piece. Your settings stay as they are.")}</span>
+            <div class="row">
+              <button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Update")}</button>
+              {#if app.backend.ram}<button onclick={() => update(true)} disabled={!!app.busy}><Icon name="play" size={18} /> {t("Try until restart")}</button>{/if}
+            </div>
+          {:else if installedMods.length}
+            <span>{app.backend.ram ? t("Review the update and choose a permanent install or a try.") : t("Review the update before it is installed.")}</span>
+          {/if}
         </div>
-        {#if installedMods.length}
+        {#if installedMods.length && !fromBundle}
           <button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Review update")}</button>
         {/if}
       </div>
