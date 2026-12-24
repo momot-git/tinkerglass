@@ -1322,4 +1322,6 @@ export const zh: Record<string, string> = {
   "the goggles left USB to switch to ADB": "眼镜已断开 USB 以切换到 ADB",
   "the goggles ran the ADB script (status 0x{status}) but stayed in their normal USB mode; turn them off and on, then connect again": "眼镜执行了 ADB 脚本（状态 0x{status}），但仍停留在普通 USB 模式；请关闭再开机，然后重新连接",
   "Trusted: {reasons}": "受信任：{reasons}",
+  "screenshot of what the goggles' panel shows (FPV video, cameras and UI) as PNG; says when it had to be put together from the display's layers": "将眼镜面板显示的内容（FPV 视频、摄像头画面和 UI）截取为 PNG；说明何时必须由显示层的画面拼接而成",
+  "whether every plane is on the panel is not known: /proc/display/status cannot be read": "无法确定每个平面是否都显示在面板上：无法读取 /proc/display/status",
 };
