@@ -79,7 +79,13 @@
   // a full install of the installed mods (a new version, switched as a whole: no half-updated mix)
   const update = (ram: boolean) => {
     if (installedMods.length && !fromBundle) openInstall("marketplace");
-    else void app.install(app.update?.selection ?? app.selection(), { ram });
+    else {
+      // platformUpdateFor leaves independently installed mods out; local bundle mods stay in.
+      const selection = installedMods.length
+        ? app.selection().filter((id) => app.bundle?.meta.mods.some((m) => m.manifest.id === id))
+        : app.update?.selection ?? app.selection();
+      void app.install(selection, { ram });
+    }
   };
   const upd = $derived(app.update);
   const down = $derived(upd ? null : app.downgrade);

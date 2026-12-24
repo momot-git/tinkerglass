@@ -1095,6 +1095,7 @@ class App {
         throw new Error(t("platform downgrades require Developer mode and an explicit downgrade confirmation"));
       if (confirmed?.localBuild && (!opts.ram || !localModIds.length)) throw new Error(t("local previews are only valid for temporary installs"));
       if (confirmed?.localBuild) await this.checkLocalRevision(confirmed);
+      const bundle = confirmed?.prepared.bundle ?? await this.loadBundle();
       if (confirmed) {
         if (JSON.stringify(snapshot) !== JSON.stringify(confirmed.snapshot))
           throw new Error(t("installed set changed; preview the marketplace plan again"));
@@ -1103,9 +1104,15 @@ class App {
         const selected = confirmed.prepared.plan.mods.filter((mod) => !isCore(mod.manifest.id)).map((mod) => mod.manifest.id);
         if (JSON.stringify(mods) !== JSON.stringify(selected)) throw new Error(t("selection changed; preview the plan again"));
       } else if (snapshot?.mods.length) {
-        throw new Error(t("installed mods require an explicit marketplace preview; open Add or remove mods"));
+        // A full-bundle install has only local mods: updating it from the same bundle is
+        // reviewed by itself. Anything else still needs the marketplace plan.
+        const installed = snapshot.mods
+          .filter((mod) => bundle.meta.mods.some((m) => !isCore(m.manifest.id) && m.manifest.id === mod.id))
+          .map((mod) => mod.id).sort();
+        if (!snapshot.mods.every((mod) => !!mod.local) ||
+            JSON.stringify(installed) !== JSON.stringify([...mods].sort()))
+          throw new Error(t("installed mods require an explicit marketplace preview; open Add or remove mods"));
       }
-      const bundle = confirmed?.prepared.bundle ?? await this.loadBundle();
       if (endsTry) {
         this.log(t("ending the temporary install"));
         await g0.link.leaveRam();
