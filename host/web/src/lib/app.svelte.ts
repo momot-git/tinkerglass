@@ -45,6 +45,7 @@ import { BUNDLES, PREVIEW_PR, SOURCE } from "./site.ts";
 import { BUSY_LOCK } from "./update.svelte.ts";
 import { WebAdbDevice, grantedAdbDevice, sameUsbDevice } from "./webadb.ts";
 import { downloadBrowserMod, downloadSelectedMod, trustedMod } from "./mod-proxy.ts";
+import { t } from "./i18n.svelte.ts";
 
 export type MarketplacePreview = { snapshot: InstalledMods | null; prepared: MarketplacePlan; bootStart: boolean;
   downgrade: Update | null; localBuild: boolean; trustedIds: string[]; bundleRevision?: string };
@@ -219,9 +220,9 @@ class App {
 
   /** Opens the goggles' dji_services channel, for the backend that works through it. */
   private serviceChannel = async (): Promise<ServiceChannel> => {
-    if (!this.fw?.blackbox) throw new Error(`${this.fw?.platform ?? "this platform"} has no dji_services channel`);
+    if (!this.fw?.blackbox) throw new Error(t("{platform} has no dji_services channel", { platform: this.fw?.platform ?? t("this platform") }));
     const usb = this.dev?.usb ?? this.usb;
-    if (!usb) throw new Error("the dji_services channel needs the goggles on USB");
+    if (!usb) throw new Error(t("the dji_services channel needs the goggles on USB"));
     const h = await blackboxLinkOn(usb, this.log);
     return { run: makeBlackboxServiceRunner(this.fw.blackbox, h.link), close: h.close };
   };
@@ -255,7 +256,7 @@ class App {
         try {
           await this.closeLink();
           await this.openLink(d);
-          this.log("the control link is back");
+          this.log(t("the control link is back"));
           return this.g!;
         } catch (e) {
           if (e instanceof InterfaceBusy) { this.linkBusy = e.message; break; }
@@ -264,7 +265,7 @@ class App {
       }
     }
     await this.closeLink();
-    this.log(o?.ended ? "the session stopped, and the control link with it: using ADB" : "the control link did not come back: using ADB");
+    this.log(o?.ended ? t("the session stopped, and the control link with it: using ADB") : t("the control link did not come back: using ADB"));
     // the caller closed the link it had (Conn.relink): a server cached for ADB is that one
     this.dropServer();
     if (!this.dev) this.adopt(await this.connectAdb());
@@ -280,8 +281,8 @@ class App {
 
   private sessionFailed(r: SessionResult): never {
     throw new Error(r.status?.session.running
-      ? "The mods did not pass their health check (see Logs)."
-      : `The mods stopped${r.status?.last_crash ? `: ${r.status.last_crash}` : " (see Logs)."}`);
+      ? t("The mods did not pass their health check (see Logs).")
+      : r.status?.last_crash ? t("The mods stopped: {crash}", { crash: r.status.last_crash }) : t("The mods stopped (see Logs)."));
   }
 
   /** A session operation (restart, applying settings) with the progress view's timeline. */
@@ -311,11 +312,11 @@ class App {
     // the bundles are copied into static/ at build time (tg web, CI), so they are not typed assets
     const site = BUNDLES[platform];
     const r = site && await fetch((asset as (p: string) => string)(site.path));
-    if (!r?.ok) throw new Error(`this site has no tinkerglass build for ${platformName(platform)} (run tg web --platform=${platform}, or use the release build)`);
+    if (!r?.ok) throw new Error(t("this site has no tinkerglass build for {platform} (run tg web --platform={platform}, or use the release build)", { platform: platformName(platform) }));
     const zip = new Uint8Array(await r.arrayBuffer());
     // app and bundle are one pair: never install a bundle of another deploy with this code
     if (site.sha256 && (await sha256Hex(zip)) !== site.sha256)
-      throw new Error("this page and the mod bundle on the server are from different versions of the site (it was just updated): reload the page");
+      throw new Error(t("this page and the mod bundle on the server are from different versions of the site (it was just updated): reload the page"));
     const bundle = await readBundle(zip, SOURCE);
     requireBundleFor(bundle, platform);
     if (platform !== this.platform) return this.loadBundle();   // other goggles meanwhile
@@ -340,7 +341,7 @@ class App {
       if (e instanceof UnknownDeviceError && this.disconnected) { this.log(msg); return false; }
       if (e instanceof UsbClaimError) this.claimError = e.reason ?? "";
       else this.error = msg;   // also a nested step (a setting saved while a final check runs)
-      this.log(`error: ${msg}`);
+      this.log(t("error: {error}", { error: msg }));
       return false;
     } finally {
       this.labels.splice(this.labels.lastIndexOf(label), 1);
@@ -388,7 +389,7 @@ class App {
       const status = await this.adbStatus(d);
       if (!this.disconnected) this.status = status;
     } catch (e) {
-      this.log(`ADB: ${e instanceof Error ? e.message : String(e)}`);
+      this.log(t("ADB: {error}", { error: e instanceof Error ? e.message : String(e) }));
     }
   }
 
@@ -421,7 +422,7 @@ class App {
     await link.subscribe([Topic.STATUS, Topic.CONFIG]);
     this.linkBusy = null;
     this.ended = false;
-    this.log(`control link: tinkerglass ${link.welcome?.version ?? "?"} over USB`);
+    this.log(t("control link: tinkerglass {version} over USB", { version: link.welcome?.version ?? "?" }));
   }
 
   private onLinkEvent(link: ControlLink, e: LinkEvent) {
@@ -451,8 +452,8 @@ class App {
    *  server is gone (it would hang for the write timeout and leave the claim behind). */
   private async fallBack(skipLink = false) {
     if (this.link || this.dev || this.busy || this.disconnected) return;
-    this.log(skipLink ? "the control link went with the session: connecting ADB"
-      : "the control link went: connecting again (the link first, else ADB)");
+    this.log(skipLink ? t("the control link went with the session: connecting ADB")
+      : t("the control link went: connecting again (the link first, else ADB)"));
     // the default order: the link once, then ADB; restore() does exactly that
     await this.restore(skipLink);
     if (!this.link && !this.dev && !this.disconnected && this.usb) void this.findLink();
@@ -489,7 +490,7 @@ class App {
       }
       if (this.dev !== dev || this.adbG !== mine) {
         await link.close().catch(() => {});
-        throw new Error("ADB was let go while its server started");
+        throw new Error(t("ADB was let go while its server started"));
       }
       link.onEvent((e) => this.onLinkEvent(link, e));
       await link.subscribe([Topic.STATUS, Topic.CONFIG]);
@@ -502,7 +503,7 @@ class App {
 
   /** The goggles cannot be used (SELinux stays enforcing): let go of them, say why. */
   private async refuse(e: Error) {
-    this.log(`refused: ${e.message}`);
+    this.log(t("refused: {error}", { error: e.message }));
     await this.disconnect();
     this.error = e.message;
   }
@@ -545,11 +546,11 @@ class App {
             // the interface is held by another program: a retry cannot help, stay on ADB
             if (e instanceof InterfaceBusy) {
               this.linkBusy = e.message;
-              this.log(`control link: ${e.message}; staying on ADB`);
+              this.log(t("control link: {error}; staying on ADB", { error: e.message }));
               break;
             }
             // once: the log must say why the app is left without a way to the goggles
-            if (this.linkTries++ === 0) this.log(`control link: ${e instanceof Error ? e.message : String(e)}; retrying while nothing else uses USB`);
+            if (this.linkTries++ === 0) this.log(t("control link: {error}; retrying while nothing else uses USB", { error: e instanceof Error ? e.message : String(e) }));
           }
         }
         await sleep(2000);
@@ -567,7 +568,7 @@ class App {
     await this.linkOpening?.catch(() => {});
     if (!this.dev) {
       await this.closeLink();
-      this.log("connecting ADB for this step…");
+      this.log(t("connecting ADB for this step…"));
       this.adopt(await this.connectAdb());
     }
     try {
@@ -588,7 +589,7 @@ class App {
     if (!this.dev || !this.usb || !linkCanTakeOver({ running: !!s?.session.running, usbActive: !!s?.usb.active, outdated: !!this.outdated })) return;
     const d = await this.tinkerglassDevice();
     if (d) await this.releaseAdb(d);
-    else if (say) this.log("control link: the tinkerglass USB mode is active but no control interface is granted; staying on ADB");
+    else if (say) this.log(t("control link: the tinkerglass USB mode is active but no control interface is granted; staying on ADB"));
   }
 
   /** Let go of ADB and use the link again (now, or once the mods run). `d` is the device as it is
@@ -603,11 +604,11 @@ class App {
       await this.closeLink();
       if (e instanceof InterfaceBusy) {
         this.linkBusy = e.message;
-        this.log(`control link: ${e.message}; staying on ADB`);
+        this.log(t("control link: {error}; staying on ADB", { error: e.message }));
         await this.backOnAdb();
         return;
       }
-      this.log(`control link: ${e instanceof Error ? e.message : String(e)}; retrying while the page is open`);
+      this.log(t("control link: {error}; retrying while the page is open", { error: e instanceof Error ? e.message : String(e) }));
       if (this.status) this.status = { ...this.status, session: { running: false, info: null, health: null } };
       void this.findLink();
     }
@@ -615,7 +616,7 @@ class App {
 
   /** Connect: the control link when the goggles are in the tinkerglass mode and the mods run;
    *  else a granted ADB device, else enable ADB over DUML first. */
-  connect = () => this.guard("Connecting", async () => {
+  connect = () => this.guard(t("Connecting"), async () => {
     this.linkBusy = null;
     this.ended = false;
     this.disconnected = false;
@@ -639,7 +640,7 @@ class App {
         // the goggles picked just now may be in the tinkerglass mode
         if (r.alreadyEnabled && await this.tryLink()) return;
         this.stage = "waiting";
-        this.log("waiting for the goggles to come back in ADB mode…");
+        this.log(t("waiting for the goggles to come back in ADB mode…"));
         // they re-enumerate within a few seconds; look twice a second. The N3 runs the switch twice
         // (its service channel does that to every command): wait until they stay for two seconds
         const twice = !!this.fw?.blackbox;
@@ -651,12 +652,12 @@ class App {
           seen = d;
           try { if (d && same >= (twice ? 4 : 0)) dev = await this.connectAdb(null); } catch { /* settling */ }
         }
-        if (!dev) { this.needClick = true; this.screen = "start"; this.log("click Connect again to choose the goggles in ADB mode"); return; }
+        if (!dev) { this.needClick = true; this.screen = "start"; this.log(t("click Connect again to choose the goggles in ADB mode")); return; }
       }
       this.dev = dev;
       try { await this.afterConnect(); } catch (e) {
         if (this.disconnected) throw e;   // refused: a retry cannot change it
-        this.log(`connecting once more after: ${e instanceof Error ? e.message : String(e)}`);
+        this.log(t("connecting once more after: {error}", { error: e instanceof Error ? e.message : String(e) }));
         await this.closeAdb();
         this.dev = await this.connectAdb(dev.usb);
         await this.afterConnect();
@@ -665,13 +666,13 @@ class App {
       this.screen = "start";
       // the reason the link was not used comes first: ADB was only the fallback
       if (this.linkBusy && !(e instanceof UsbClaimError))
-        throw new Error(`${this.linkBusy} ADB did not answer either: ${e instanceof Error ? e.message : String(e)}`);
+        throw new Error(t("{reason} ADB did not answer either: {error}", { reason: this.linkBusy, error: e instanceof Error ? e.message : String(e) }));
       throw e;
     }
   });
 
   /** Second click after enabling (some systems need a fresh permission). */
-  pickDevice = () => this.guard("Connecting", async () => {
+  pickDevice = () => this.guard(t("Connecting"), async () => {
     this.linkBusy = null;
     this.dev = await WebAdbDevice.connect(true, undefined, this.fw?.platform);
     this.needClick = false;
@@ -691,7 +692,7 @@ class App {
       // also a link without a status: left open, its interfaces stay claimed and the next
       // Connect hangs on them
       if (e instanceof InterfaceBusy) this.linkBusy = e.message;
-      this.log(`control link: ${e instanceof Error ? e.message : String(e)}; using ADB`);
+      this.log(t("control link: {error}; using ADB", { error: e instanceof Error ? e.message : String(e) }));
       await this.closeLink();
       return false;
     }
@@ -749,7 +750,7 @@ class App {
     const dev = this.dev!;
     this.usb = dev.usb;
     this.stage = "reading";
-    this.log(`connected (${dev.label})`);
+    this.log(t("connected ({device})", { device: dev.label }));
     connection.connected = true;
     this.startHealth();
     this.noteFw(dev);
@@ -765,12 +766,12 @@ class App {
   /** The warning's "Check status": only a status just read from the goggles lifts it. */
   checkWrite = async () => {
     try {
-      if (!(await this.readStatus())) throw new Error("not connected to the goggles: connect them first");
-      if (this.status?.vendor_ro !== true) throw new Error("/vendor is not reported read-only yet: wait a moment and check again");
+      if (!(await this.readStatus())) throw new Error(t("not connected to the goggles: connect them first"));
+      if (this.status?.vendor_ro !== true) throw new Error(t("/vendor is not reported read-only yet: wait a moment and check again"));
       this.writeUnknown = false;
       this.writeCheckError = null;
     } catch (e) {
-      this.writeCheckError = `The check did not succeed: ${e instanceof Error ? e.message : String(e)}`;
+      this.writeCheckError = t("The check did not succeed: {error}", { error: e instanceof Error ? e.message : String(e) });
     }
   };
 
@@ -858,7 +859,7 @@ class App {
   private markLost() {
     this.lost = true;
     this.healthFails = 0;
-    this.log("the goggles stopped answering; waiting for them to come back");
+    this.log(t("the goggles stopped answering; waiting for them to come back"));
   }
 
   /** WebUSB's disconnect: the goggles were unplugged (or their port reset). Not while an
@@ -873,7 +874,7 @@ class App {
     this.lost = true;
     this.healthFails = 0;
     this.outdated = null;   // other goggles may come next; these say so again at their next hello
-    this.log("the goggles were unplugged");
+    this.log(t("the goggles were unplugged"));
   }
 
   /** The goggles are on the bus again (or the user asked): the link first, else ADB, which can
@@ -891,7 +892,7 @@ class App {
           this.status = await this.g!.status();
           this.lost = false;
           this.healthFails = 0;
-          this.log("the control link is back");
+          this.log(t("the control link is back"));
           return;
         } catch (e) { /* the mods are not running: ADB reads the status */
           if (e instanceof InterfaceBusy) this.linkBusy = e.message;
@@ -905,9 +906,9 @@ class App {
       this.status = await this.adbStatus(this.dev!);
       this.lost = false;
       this.healthFails = 0;
-      this.log("reconnected over ADB");
+      this.log(t("reconnected over ADB"));
     } catch (e) {
-      if (!(e instanceof StaysEnforcing)) this.log(`reconnect: ${e instanceof Error ? e.message : String(e)}`);
+      if (!(e instanceof StaysEnforcing)) this.log(t("reconnect: {error}", { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       this.restoring = false;
     }
@@ -916,7 +917,7 @@ class App {
   /** The Reconnect button after a lost connection (and after another program held the link). Goggles
    *  that were switched off and on come back without ADB; only a click may switch it on again, so
    *  then this is a new Connect. */
-  reconnect = () => this.guard("Reconnecting", async () => {
+  reconnect = () => this.guard(t("Reconnecting"), async () => {
     this.linkBusy = null;
     while (this.restoring) await sleep(100);
     await this.restore();
@@ -950,7 +951,7 @@ class App {
     this.adopt(d);
     await this.overAdb(d);
     this.marketplaceAdb = true;
-    this.log("connected ADB for the marketplace (the control link is not up yet)");
+    this.log(t("connected ADB for the marketplace (the control link is not up yet)"));
   }
 
   /** The marketplace page was left: hand the USB device back to the control link. */
@@ -964,35 +965,35 @@ class App {
   async installedSnapshot(): Promise<InstalledMods | null> {
     await this.ensureGoggles();
     const goggles = this.g;
-    if (!goggles) throw new Error("Connect the goggles in the app to view installed mod details.");
+    if (!goggles) throw new Error(t("Connect the goggles in the app to view installed mod details."));
     const snapshot = await this.previewSnapshot(goggles);
-    if (this.g !== goggles) throw new Error("goggles disconnected while reading installed mods");
+    if (this.g !== goggles) throw new Error(t("goggles disconnected while reading installed mods"));
     return snapshot;
   }
 
   async localRelease(snapshot: InstalledMods, mod: InstalledMod) {
     const goggles = this.g;
-    if (!goggles) throw new Error("goggles disconnected");
+    if (!goggles) throw new Error(t("goggles disconnected"));
     const release = await readInstalledLocalMod(snapshot, mod, (path, limit) =>
       goggles.link.readWhole(path, limit + 1));
-    if (this.g !== goggles) throw new Error("goggles disconnected while reading local mod");
+    if (this.g !== goggles) throw new Error(t("goggles disconnected while reading local mod"));
     return release;
   }
 
   async installedPanel(snapshot: InstalledMods, mod: InstalledMod) {
     const goggles = this.g;
-    if (!goggles) throw new Error("goggles disconnected");
+    if (!goggles) throw new Error(t("goggles disconnected"));
     const panel = await readInstalledPanel(snapshot, mod, (path, limit) =>
       goggles.link.readWhole(path, limit + 1));
-    if (this.g !== goggles) throw new Error("goggles disconnected while reading panel");
+    if (this.g !== goggles) throw new Error(t("goggles disconnected while reading panel"));
     return panel;
   }
 
   private previewDowngrade(snapshot: InstalledMods | null, bundle: Bundle): Update | null {
     if (snapshot && this.status?.version !== snapshot.version)
-      throw new Error("installed version changed; refresh the status and preview again");
+      throw new Error(t("installed version changed; refresh the status and preview again"));
     const downgrade = snapshot ? platformDowngradeFor({ version: snapshot.version, mods: this.status?.mods }, bundle) : null;
-    if (downgrade && !this.devMode) throw new Error("platform downgrades require Developer mode");
+    if (downgrade && !this.devMode) throw new Error(t("platform downgrades require Developer mode"));
     return downgrade;
   }
 
@@ -1000,19 +1001,19 @@ class App {
     expected?: InstalledMods | null, localIds: string[] = []): Promise<MarketplacePreview> {
     const allowUntrusted = this.allowUntrusted;
     if (new Set(localIds).size !== localIds.length || localIds.some((id) => !localModIds.includes(id)))
-      throw new Error("local mods are only available from the local development server");
+      throw new Error(t("local mods are only available from the local development server"));
     await this.ensureGoggles();
     const goggles = this.g;
-    if (!goggles) throw new Error("goggles disconnected");
+    if (!goggles) throw new Error(t("goggles disconnected"));
     const snapshot = await this.previewSnapshot(goggles);
     if (expected !== undefined && (snapshot?.dir !== expected?.dir || !!snapshot?.ram !== !!expected?.ram))
-      throw new Error("installed set changed; reopen the mod catalogue");
+      throw new Error(t("installed set changed; reopen the mod catalogue"));
     let bundle: Bundle;
     let bundleRevision: string | undefined;
     if (localIds.length && import.meta.env.DEV && import.meta.env.VITE_TG_LIVE_BUNDLE) {
       const response = await this.liveBundle();
       bundleRevision = response.headers.get("x-tg-revision") ?? undefined;
-      if (!bundleRevision) throw new Error("local bundle has no revision");
+      if (!bundleRevision) throw new Error(t("local bundle has no revision"));
       bundle = await readBundle(new Uint8Array(await response.arrayBuffer()), SOURCE);
     } else {
       bundle = await this.loadBundle();
@@ -1029,31 +1030,31 @@ class App {
       noteTrust(await downloadBrowserMod(source, identity.tag, allowUntrusted, { sha256: identity.sha256 }));
     const latest = async (source: Parameters<typeof downloadBrowserMod>[0],
       selection?: Pick<MarketplaceModSelection, "id"> & Partial<Pick<MarketplaceModSelection, "tag" | "sha256">>) => {
-      if (!selection?.id) throw new Error(`Select a marketplace variant for ${source.url}.`);
-      if (!selection.tag || !selection.sha256) throw new Error(`Select a marketplace version for ${selection.id}.`);
+      if (!selection?.id) throw new Error(t("Select a marketplace variant for {url}.", { url: source.url }));
+      if (!selection.tag || !selection.sha256) throw new Error(t("Select a marketplace version for {id}.", { id: selection.id }));
       return noteTrust(await downloadSelectedMod({ source, ...selection, tag: selection.tag, sha256: selection.sha256 }, allowUntrusted));
     };
-    if (files.length && !allowUntrusted) throw new Error("mod ZIPs require the Developer setting for untrusted mods");
+    if (files.length && !allowUntrusted) throw new Error(t("mod ZIPs require the Developer setting for untrusted mods"));
     const local = [];
     for (const file of files) {
-      if (file.size > device.limits.ram_bytes) throw new Error(`${file.name}: mod archive exceeds size limit`);
+      if (file.size > device.limits.ram_bytes) throw new Error(t("{name}: mod archive exceeds size limit", { name: file.name }));
       const archive = new Uint8Array(await file.arrayBuffer());
       local.push(await readLocalModRelease(archive));
     }
     for (const id of localIds) {
       const mod = bundle.meta.mods.find((item) => item.manifest.id === id);
-      if (!mod || isCore(id) || mod.manifest.schema !== 3) throw new Error(`${id}: selected local mod is missing or invalid`);
+      if (!mod || isCore(id) || mod.manifest.schema !== 3) throw new Error(t("{id}: selected local mod is missing or invalid", { id }));
       local.push(await localBuildRelease(bundle, mod));
     }
     const readLocal = (mod: InstalledMod) => {
-      if (!snapshot) throw new Error("installed snapshot unavailable");
-      if (!allowUntrusted && !localModIds.includes(mod.id)) throw new Error(`${mod.id}: installed locally; uncheck it to remove it, select a marketplace release to replace it, or enable untrusted mods in Developer settings`);
+      if (!snapshot) throw new Error(t("installed snapshot unavailable"));
+      if (!allowUntrusted && !localModIds.includes(mod.id)) throw new Error(t("{id}: installed locally; uncheck it to remove it, select a marketplace release to replace it, or enable untrusted mods in Developer settings", { id: mod.id }));
       return this.localRelease(snapshot, mod);
     };
     const prepared = await planMarketplace(platform, snapshot, selections, remove, this.fw?.version ?? null, exact, latest, local, readLocal, this.fw?.platform);
-    if (this.g !== goggles) throw new Error("goggles disconnected while preparing the preview");
+    if (this.g !== goggles) throw new Error(t("goggles disconnected while preparing the preview"));
     const bootStart = !!(await goggles.status())?.armed;
-    if (this.g !== goggles) throw new Error("goggles disconnected while preparing the preview");
+    if (this.g !== goggles) throw new Error(t("goggles disconnected while preparing the preview"));
     return { snapshot, prepared, bootStart, downgrade, localBuild: localIds.length > 0,
       trustedIds: [...trustedIds], bundleRevision };
   }
@@ -1070,7 +1071,7 @@ class App {
     const revision = response.headers.get("x-tg-revision");
     await response.body?.cancel();
     if (revision !== preview.bundleRevision)
-      throw new Error("local mods changed; preview the plan again");
+      throw new Error(t("local mods changed; preview the plan again"));
   }
 
   /** Install (or update) the mods and start them. Boot start stays as it is: an armed one
@@ -1081,7 +1082,7 @@ class App {
     // over the USB link when the running session switches to the new version in place (its
     // supervisor hands over to a new tgd itself); else ADB with the page's server
     const overLink = canSwitch(this.status, opts.ram);
-    return this.guard(opts.ram ? "Trying" : opts.downgrade ? "Downgrading" : update ? "Updating" : "Installing", () => this.changing(overLink, async (g0) => {
+    return this.guard(opts.ram ? t("Trying") : opts.downgrade ? t("Downgrading") : update ? t("Updating") : t("Installing"), () => this.changing(overLink, async (g0) => {
       const fw = this.fw ?? firmwareInfo(null);
       if (fw.status !== "supported" && !this.fwAccepted && !(await this.askFirmware(fw, "install"))) return;
       let snapshot = await this.previewSnapshot(g0);
@@ -1089,30 +1090,30 @@ class App {
       // a persistent install made from a reviewed plan ends the temporary install as its first step
       const endsTry = !opts.ram && !!snapshot?.ram;
       if (endsTry && !confirmed?.snapshot?.ram)
-        throw new Error("preview the plan first: installing persistently ends the temporary install");
+        throw new Error(t("preview the plan first: installing persistently ends the temporary install"));
       if (confirmed?.downgrade && (!this.devMode || !opts.downgrade))
-        throw new Error("platform downgrades require Developer mode and an explicit downgrade confirmation");
-      if (confirmed?.localBuild && (!opts.ram || !localModIds.length)) throw new Error("local previews are only valid for temporary installs");
+        throw new Error(t("platform downgrades require Developer mode and an explicit downgrade confirmation"));
+      if (confirmed?.localBuild && (!opts.ram || !localModIds.length)) throw new Error(t("local previews are only valid for temporary installs"));
       if (confirmed?.localBuild) await this.checkLocalRevision(confirmed);
       if (confirmed) {
         if (JSON.stringify(snapshot) !== JSON.stringify(confirmed.snapshot))
-          throw new Error("installed set changed; preview the marketplace plan again");
+          throw new Error(t("installed set changed; preview the marketplace plan again"));
         if (!!(await g0.status())?.armed !== confirmed.bootStart)
-          throw new Error("boot start changed; preview the marketplace plan again");
+          throw new Error(t("boot start changed; preview the marketplace plan again"));
         const selected = confirmed.prepared.plan.mods.filter((mod) => !isCore(mod.manifest.id)).map((mod) => mod.manifest.id);
-        if (JSON.stringify(mods) !== JSON.stringify(selected)) throw new Error("selection changed; preview the plan again");
+        if (JSON.stringify(mods) !== JSON.stringify(selected)) throw new Error(t("selection changed; preview the plan again"));
       } else if (snapshot?.mods.length) {
-        throw new Error("installed mods require an explicit marketplace preview; open Add or remove mods");
+        throw new Error(t("installed mods require an explicit marketplace preview; open Add or remove mods"));
       }
       const bundle = confirmed?.prepared.bundle ?? await this.loadBundle();
       if (endsTry) {
-        this.log("ending the temporary install");
+        this.log(t("ending the temporary install"));
         await g0.link.leaveRam();
         snapshot = await this.previewSnapshot(g0);
       }
       this.op = {
         kind: opts.ram ? "try" : opts.downgrade ? "downgrade" : update ? "update" : "install",
-        title: opts.ram ? "Trying the mods" : opts.downgrade ? `Downgrading to ${bundle.meta.version}` : update ? `Updating to ${bundle.meta.version}` : "Installing tinkerglass",
+        title: opts.ram ? t("Trying the mods") : opts.downgrade ? t("Downgrading to {version}", { version: bundle.meta.version }) : update ? t("Updating to {version}", { version: bundle.meta.version }) : t("Installing tinkerglass"),
       };
       this.progress = timeline(["check", "prepare", "upload", "commit", "start", "health"], Date.now(), {
         totalHint: this.uploadBytes(bundle, mods), priorRate: storedNumber("tg.rate"),
@@ -1123,16 +1124,16 @@ class App {
       const s = this.session();
       let g = g0;
       try {
-        this.log(`installing over ${g.via === "usb" ? "the USB link" : "ADB"}`);
+        this.log(t("installing over {transport}", { transport: g.via === "usb" ? t("the USB link") : "ADB" }));
         const res = await backendOf(fw).install(g, bundle, { mods, bootStart: (confirmed?.bootStart ?? !!this.status?.armed) && !opts.ram }, {
           ...s, firmware: fw, target: opts.ram ? "ram" : "vendor",
           reconnected: (n) => { g = n; },
           preflight: async () => {
             if (confirmed?.localBuild) await this.checkLocalRevision(confirmed);
             if (JSON.stringify(snapshot) !== JSON.stringify(await this.previewSnapshot(g)))
-              throw new Error("installed set changed before installation");
+              throw new Error(t("installed set changed before installation"));
             if (confirmed && !!(await g.status())?.armed !== confirmed.bootStart)
-              throw new Error("boot start changed before installation");
+              throw new Error(t("boot start changed before installation"));
           },
           // the session was stopped (no in-place switch): its stock UI settles from here
           stopped: () => { if (this.progress) this.progress.stoppedAt = Date.now(); },
@@ -1162,10 +1163,16 @@ class App {
           const rate = (u.done - u.firstDone) / Math.max(0.001, (Date.now() - u.firstAt) / 1000);
           if (rate > 0) store("tg.rate", String(Math.round(rate)));
         }
-        if (!res.ok)
-          this.error = this.finalCheck && res.suspect !== undefined
-            ? `The mods started, but stopped before their final check${res.suspect ? ` (most likely ${res.suspect})` : ""}.${res.rolledBack ? " The previous version is back." : ""}${res.rollbackError ? ` ${res.rollbackError}.` : ""}`
-            : `${res.error}${res.rolledBack ? ". The previous version is back." : ""}`;
+        if (!res.ok) {
+          let msg = this.finalCheck && res.suspect !== undefined
+            ? t("The mods started, but stopped before their final check.")
+            : res.error ?? t("The installation failed.");
+          if (this.finalCheck && res.suspect)
+            msg += t(" Most likely: {suspect}.", { suspect: res.suspect });
+          if (res.rolledBack) msg += t(" The previous version is back.");
+          if (res.rollbackError) msg += ` ${res.rollbackError}.`;
+          this.error = msg;
+        }
       } catch (e) {
         if (e instanceof CommitUnconfirmed) { this.writeUnknown = true; this.writeCheckError = null; }
         throw e;
@@ -1192,12 +1199,12 @@ class App {
     return { ok: !!s && isHealthy(s) && sessionView(s).ui !== before, status: s };
   }
 
-  restart = () => this.guard("Restarting", () => this.watched("restart", "Restarting the mods",
+  restart = () => this.guard(t("Restarting"), () => this.watched("restart", t("Restarting the mods"),
     () => this.changing(true, (g) => this.backend.reload(g, this.session()))));
 
   /** Over the USB link the link ends with the mods: the answer comes first, then the page
    *  falls back to ADB (linkGone) to show the stopped state. */
-  stop = () => this.guard("Stopping", () => this.changing(true, async (g) => {
+  stop = () => this.guard(t("Stopping"), () => this.changing(true, async (g) => {
     const r = await g.link.stop();
     this.log(r.message);
     if (r.ending) this.ended = true;
@@ -1206,7 +1213,7 @@ class App {
 
   /** End a temporary install now, as a restart would: the stock UI is back and the version on
    *  /vendor (if any) is current again. */
-  endTry = () => this.guard("Ending the try", () => this.changing(false, async (g) => {
+  endTry = () => this.guard(t("Ending the try"), () => this.changing(false, async (g) => {
     const r = await g.link.leaveRam();
     this.log(r.message);
     this.status = await g.status();
@@ -1214,16 +1221,16 @@ class App {
 
   /** Change some settings of a mod. A change that is not live reloads the UI: the goggles start
    *  that themselves (on either transport), the page watches it. */
-  setConfig = (mod: string, values: Record<string, string>) => this.guard("Saving", async () => {
+  setConfig = (mod: string, values: Record<string, string>) => this.guard(t("Saving"), async () => {
     const before = this.status?.session.info?.uiPid ?? 0;
     const r = await this.g!.setConfig(mod, values);
     if (!r.reload || !this.status?.session.running) return;
-    if (!r.reloading) throw new Error("the settings are saved, but the goggles could not start the UI reload: restart the mods");
-    await this.watched("save", "Applying the settings", () => this.reloaded(before));
+    if (!r.reloading) throw new Error(t("the settings are saved, but the goggles could not start the UI reload: restart the mods"));
+    await this.watched("save", t("Applying the settings"), () => this.reloaded(before));
   }).then((ok) => { if (ok) this.flashSaved(mod); });
 
   /** A mod's data file (the background picture): the mod sees it at once, no restart. */
-  setData = (mod: string, file: string, data: Uint8Array) => this.guard("Uploading", async () => {
+  setData = (mod: string, file: string, data: Uint8Array) => this.guard(t("Uploading"), async () => {
     await this.g!.writeFile(dataPath(mod, file), data);
   }).then((ok) => { if (ok) this.flashSaved(mod); });
 
@@ -1235,7 +1242,7 @@ class App {
     this.savedTimer = setTimeout(() => { this.savedFor = null; }, 500);
   }
 
-  removeData = (mod: string, file: string) => this.guard("Deleting", async () => {
+  removeData = (mod: string, file: string) => this.guard(t("Deleting"), async () => {
     await this.g!.removeFile(dataPath(mod, file));
   });
 
@@ -1256,7 +1263,7 @@ class App {
   /** Enter the tinkerglass USB mode now (no power-on start needed; it lasts until the goggles
    *  restart). ADB ends with the switch; the goggles come back as the same USB device, which the
    *  browser already has access to, and the page reconnects (the link once the mods run). */
-  switchUsb = () => this.guard("Switching USB", async () => {
+  switchUsb = () => this.guard(t("Switching USB"), async () => {
     await this.changing(false, (g) => enterUsbMode(g, this.session()));
     await this.refresh();
   });
@@ -1275,12 +1282,12 @@ class App {
     return this.bootStartNow(on);
   };
 
-  private bootStartNow = (on: boolean) => this.guard(on ? "Turning on start at power-on" : "Turning off start at power-on", async () => {
+  private bootStartNow = (on: boolean) => this.guard(on ? t("Turning on start at power-on") : t("Turning off start at power-on"), async () => {
     // an install from before boot.rc was always installed: reinstall once, then arm
     if (on && !this.status?.boot_start_installed) {
       if (this.status?.mods?.some((mod) => mod.kind !== "core")) {
         this.screen = "install";
-        throw new Error("preview and install the current mod set before enabling boot start");
+        throw new Error(t("preview and install the current mod set before enabling boot start"));
       }
       await this.install(this.selection(), { ram: false });
       if (this.error) throw new Error(this.error);
@@ -1293,19 +1300,19 @@ class App {
 
   /** The running session does it, asked through the control protocol. The page loses USB and
    *  picks the goggles up again once they are back. */
-  reboot = () => this.guard("Rebooting", async () => {
+  reboot = () => this.guard(t("Rebooting"), async () => {
     await this.g!.link.power(false);
-    this.log("the goggles are rebooting");
+    this.log(t("the goggles are rebooting"));
   });
 
   /** They stay off until the power button. */
-  powerOff = () => this.guard("Switching off", async () => {
+  powerOff = () => this.guard(t("Switching off"), async () => {
     await this.g!.link.power(true);
-    this.log("the goggles are switching off");
+    this.log(t("the goggles are switching off"));
   });
 
   /** Start the mods (they are stopped: no link). */
-  start = () => this.guard("Starting", () => this.watched("restart", "Starting the mods",
+  start = () => this.guard(t("Starting"), () => this.watched("restart", t("Starting the mods"),
     () => this.changing(false, async (g0) => {
       let g = g0;
       const o = { ...this.session(), reconnected: (n: LinkGoggles) => { g = n; } };
@@ -1315,16 +1322,16 @@ class App {
 
   /** The kill switch: "never" stops a running session (over the USB link the link ends with
    *  it); off lifts it and starts the mods. */
-  safeMode = (on: boolean) => this.guard(on ? "Pausing mods" : "Resuming mods", () => this.changing(on, async (g) => {
+  safeMode = (on: boolean) => this.guard(on ? t("Pausing mods") : t("Resuming mods"), () => this.changing(on, async (g) => {
     this.log(await this.backend.setBootMode(g, on ? "never" : this.status?.armed ? "on" : "off", this.session()));
-    if (!on) await this.watched("restart", "Starting the mods", () => this.backend.start(g, this.session()));
+    if (!on) await this.watched("restart", t("Starting the mods"), () => this.backend.start(g, this.session()));
     else {
       if (this.status?.session.running) this.ended = true;
       if (!g.link.lost) this.status = await g.status();
     }
   }));
 
-  remove = (purge: boolean) => this.guard("Uninstalling", () => this.changing(true, async (g) => {
+  remove = (purge: boolean) => this.guard(t("Uninstalling"), () => this.changing(true, async (g) => {
     this.status = (await this.backend.uninstall(g, purge, this.session())).status;
     this.screen = "install";
   }));

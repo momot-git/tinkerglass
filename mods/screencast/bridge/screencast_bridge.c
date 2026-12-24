@@ -51,6 +51,7 @@
 #include "net_ask.h"
 #include "tg_contract.h"
 #include "tg_status.h"
+#include "../../../device/runtime/common/tgc.h"
 #include "tg_stream.h"
 
 #define FIRST_CLIENT_S TG_LIMIT_SCREENCAST_FIRST_CLIENT_S      /* a PC opens the stream and says HELO within this each */
@@ -800,11 +801,11 @@ static void status_net(const char *ip, int port) {
         else peers[at] = 0;
     }
     if (!n) {
-        snprintf(detail, sizeof detail, "Waiting for a viewer on %s:%d", ip, port);
+        snprintf(detail, sizeof detail, "%s", tgc_tr_fmt("Waiting for a viewer on %s:%d", ip, port));
         status_put(TG_TONE_BLUE, "LAN", detail, "On", 0, "");
         return;
     }
-    snprintf(detail, sizeof detail, "%d watching", n);
+    snprintf(detail, sizeof detail, "%s", tgc_tr_fmt("%d watching", n));
     status_put(TG_TONE_GREEN, "LAN", detail, "Casting", n, peers);
 }
 

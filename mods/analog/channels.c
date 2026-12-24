@@ -282,45 +282,46 @@ static void draw(tg_ui *ui, const conf_t *c, const scan_t *sc, const list_t *l, 
     static char status[48], search_detail[48], channel[16], more[24];
     tg_ui_item items[SCAN_MAX + FIRST_CH + 2];
     int n = 0;
-    const char *scope = c->scan_bands ? "Common bands" : "All channels";
+    const char *scope = tgc_tr(c->scan_bands ? "Common bands" : "All channels");
     if (v->searching >= 0) {
-        snprintf(search_detail, sizeof search_detail, "%s  ·  %d s", scope, v->searching);
-        items[n++] = (tg_ui_item){ .label = "Searching", .value = search_detail, .kind = TG_ITEM_LIVE, .icon = TG_ICON_SIGNAL,
+        snprintf(search_detail, sizeof search_detail, "%s", tgc_tr_fmt("%s  ·  %d s", scope, v->searching));
+        items[n++] = (tg_ui_item){ .label = tgc_tr("Searching"), .value = search_detail, .kind = TG_ITEM_LIVE, .icon = TG_ICON_SIGNAL,
                                    .level = v->searching % 5, .dot = TG_UI_DOT_AMBER };
     } else {
-        snprintf(search_detail, sizeof search_detail, "%s  ·  about 13 s", v->picture ? "Stops the picture" : scope);
-        items[n++] = (tg_ui_item){ .label = sc->n ? "Search again" : "Search", .detail = search_detail, .kind = TG_ITEM_ACTION };
+        snprintf(search_detail, sizeof search_detail, "%s",
+                 tgc_tr_fmt("%s  ·  about 13 s", v->picture ? tgc_tr("Stops the picture") : scope));
+        items[n++] = (tg_ui_item){ .label = tgc_tr(sc->n ? "Search again" : "Search"), .detail = search_detail, .kind = TG_ITEM_ACTION };
     }
-    items[n++] = (tg_ui_item){ .label = l->n ? "CHANNELS" : sc->n ? "No video found" : "No channels yet",
+    items[n++] = (tg_ui_item){ .label = tgc_tr(l->n ? "CHANNELS" : sc->n ? "No video found" : "No channels yet"),
                                .kind = l->n ? TG_ITEM_HEADER : TG_ITEM_NOTE };
     for (int i = 0; i < l->n; i++) {
         const ent_t *e = &l->row[i];
         snprintf(label[i], sizeof label[i], "%s%d  ·  %d MHz", BANDS[e->band], e->ch + 1, e->freq);
-        if (e->unseen) snprintf(detail[i], sizeof detail[i], "Not in the last search");
-        else snprintf(detail[i], sizeof detail[i], "%s  ·  %d dBm", e->hit ? "Video" : "No video", e->dbm);
+        if (e->unseen) snprintf(detail[i], sizeof detail[i], "%s", tgc_tr("Not in the last search"));
+        else snprintf(detail[i], sizeof detail[i], "%s", tgc_tr_fmt("%s  ·  %d dBm", tgc_tr(e->hit ? "Video" : "No video"), e->dbm));
         const int mine = is_mine(c, e);
         items[n++] = (tg_ui_item){ .label = label[i], .detail = detail[i], .kind = TG_ITEM_ACTION,
                                    .dot = e->hit ? TG_UI_DOT_GREEN : TG_UI_DOT_GREY,
-                                   .tag = mine ? (c->mode ? "on air" : "last") : NULL };
+                                   .tag = mine ? tgc_tr(c->mode ? "on air" : "last") : NULL };
     }
     if (l->more) {
-        snprintf(more, sizeof more, "%d more  ·  no video", l->more);
-        items[n++] = (tg_ui_item){ .label = "All channels", .detail = more, .kind = TG_ITEM_SUBMENU };
+        snprintf(more, sizeof more, "%s", tgc_tr_fmt("%d more  ·  no video", l->more));
+        items[n++] = (tg_ui_item){ .label = tgc_tr("All channels"), .detail = more, .kind = TG_ITEM_SUBMENU };
     }
-    if (sc->n) snprintf(status, sizeof status, "%d with video  ·  %d found", sc->hits, sc->n);
+    if (sc->n) snprintf(status, sizeof status, "%s", tgc_tr_fmt("%d with video  ·  %d found", sc->hits, sc->n));
     else status[0] = 0;
     if (c->mode || c->locked) snprintf(channel, sizeof channel, "%s%d", BANDS[c->band], c->channel + 1);
     else snprintf(channel, sizeof channel, "-");
-    const tg_ui_tab tab = { .label = "Analog", .icon = TG_ICON_PICTURE, .dot = c->mode ? TG_UI_DOT_GREEN : 0 };
+    const tg_ui_tab tab = { .label = tgc_tr("Analog"), .icon = TG_ICON_PICTURE, .dot = c->mode ? TG_UI_DOT_GREEN : 0 };
     const tg_ui_line live[2] = {
-        { .label = "Mode", .value = c->mode ? "Analog" : "O4", .dot = c->mode ? TG_UI_DOT_GREEN : TG_UI_DOT_GREY },
-        { .label = "Channel", .value = channel, .dot = c->mode ? TG_UI_DOT_GREEN : TG_UI_DOT_GREY },
+        { .label = tgc_tr("Mode"), .value = tgc_tr(c->mode ? "Analog" : "O4"), .dot = c->mode ? TG_UI_DOT_GREEN : TG_UI_DOT_GREY },
+        { .label = tgc_tr("Channel"), .value = channel, .dot = c->mode ? TG_UI_DOT_GREEN : TG_UI_DOT_GREY },
     };
     const tg_ui_screen screen = { .tabs = &tab, .ntabs = 1, .tab = 0, .focus = 1,
-                                  .head = { .title = "Analog channels", .note = v->note, .note_failed = v->failed,
-                                            .status = v->note ? NULL : status },
+                                  .head = { .title = tgc_tr("Analog channels"), .note = v->note ? tgc_tr(v->note) : NULL,
+                                            .note_failed = v->failed, .status = v->note ? NULL : status },
                                   .live = live, .nlive = 2, .items = items, .n = n, .sel = item_of(sel),
-                                  .hint = v->searching >= 0 ? "BACK  stop" : "BACK  close" };
+                                  .hint = tgc_tr(v->searching >= 0 ? "BACK  stop" : "BACK  close") };
     tg_ui_pane(ui, &screen);
     tg_ui_present(ui);
 }

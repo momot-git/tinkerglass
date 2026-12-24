@@ -1,3 +1,4 @@
+import { t as tr } from "../../core/src/i18n.ts";
 // Device commands of `tg`. Each prints a short human answer, or with --json
 // one JSON object; exit code 0 means success.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -63,13 +64,13 @@ function snapShot(dev: Device, o: SnapOpts, scale: number): Promise<Shot> {
 interface SnapOpts { scale?: number; ui?: boolean; alpha?: boolean }
 /** Options of a command that takes a picture. */
 const snapOptions = (c: Command): Command => c
-  .addOption(new Option("--scale <n>", "picture size divisor").argParser(oneOf(device.limits.screencap_scales)))
-  .option("--ui", "the UI canvas alone (needs a session) instead of what the panel shows")
-  .option("--alpha", "with --ui: keep the canvas's transparency");
+  .addOption(new Option("--scale <n>", tr("picture size divisor")).argParser(oneOf(device.limits.screencap_scales)))
+  .option("--ui", tr("the UI canvas alone (needs a session) instead of what the panel shows"))
+  .option("--alpha", tr("with --ui: keep the canvas's transparency"));
 /** Progress lines, each with the seconds since the command started (where the time goes). */
 const T0 = Date.now();
 const progress = (r: { json: boolean; out: Out }) =>
-  (r.json ? () => {} : (s: string) => r.out(`  ${((Date.now() - T0) / 1000).toFixed(1).padStart(5)}s ${s}`));
+  (r.json ? () => {} : (s: string) => r.out(tr("  {padStart}s {s}", { padStart: ((Date.now() - T0) / 1000).toFixed(1).padStart(5), s: s })));
 
 /** Read once when the connection opened (connectDevice). */
 const deviceFirmware = (dev: Device): FirmwareInfo => (dev as AdbDevice).firmware;
@@ -88,8 +89,8 @@ async function loadBundle(r: DevRun<BundleOpts & { experimental?: boolean }>, pl
     experimental: !!opts.experimental,
     log: r.json ? undefined : (s) => { if (opts.verbose || s.startsWith("updated ")) out(s); },
   });
-  for (const w of built.warnings) out(`warning: ${w}`);
-  progress(r)(`built ${built.version}: ${built.mods.join(", ")} (${built.files.length} files, ${Math.round(built.bytes / 1024)} KB)`);
+  for (const w of built.warnings) out(tr("warning: {w}", { w: w }));
+  progress(r)(tr("built {version}: {join} ({length} files, {round} KB)", { version: built.version, join: built.mods.join(", "), length: built.files.length, round: Math.round(built.bytes / 1024) }));
   return readBundle(new Uint8Array(readFileSync(join(ROOT, built.zip))), "local");
 }
 
@@ -103,7 +104,7 @@ function hostServer(opts: BundleOpts, platform: string) {
     s = file
       ? readBundle(new Uint8Array(readFileSync(file)), "local").then((b) => { requireBundleFor(b, platform); return { server: serverOf(b), version: b.meta.version }; })
       : INSTALLED ? embeddedBundle(ROOT, platform).then((b) => ({ server: serverOf(b), version: b.meta.version }))
-      : treeServer(ROOT, (line) => process.stderr.write(`${line}\n`), platform);
+      : treeServer(ROOT, (line) => process.stderr.write(tr("{line}\n", { line: line })), platform);
     serverFor.set(platform, s);
   }
   return s;
@@ -124,15 +125,15 @@ const buildFirmware = (build: string): FirmwareInfo => {
 
 /** Opens the goggles' dji_services channel over USB, for the backend that works through it. */
 const serviceChannel = (r: DevRun, fw: FirmwareInfo) => async (): Promise<ServiceChannel> => {
-  if (!fw.blackbox) throw new Error(`${fw.platform} has no dji_services channel`);
+  if (!fw.blackbox) throw new Error(tr("{platform} has no dji_services channel", { platform: fw.platform }));
   let usbMod: UsbModule;
   try { usbMod = (await import("usb")) as unknown as UsbModule; }
-  catch { throw new Error("the 'usb' package is not installed (pnpm install; it needs libusb on Linux)"); }
+  catch { throw new Error(tr("the 'usb' package is not installed (pnpm install; it needs libusb on Linux)")); }
   const { openBlackboxLink } = await import("../../core/src/usb.ts");
   const { makeBlackboxServiceRunner } = await import("../../core/src/blackbox.ts");
   const usb = new usbMod.WebUSB({ allowAllDevices: true });
   const d = pickGoggles(await usb.getDevices(), r.opts.serial);
-  if (!d) throw new Error("the dji_services channel needs the goggles on USB");
+  if (!d) throw new Error(tr("the dji_services channel needs the goggles on USB"));
   const h = await openBlackboxLink(usb, { pick: async () => d, log: progress(r) });
   return { run: makeBlackboxServiceRunner(fw.blackbox, h.link), close: h.close };
 };
@@ -179,7 +180,7 @@ export async function withGoggles<T>(
   const o = (out: Out) => ({
     log: progress({ json: r.json, out }), reconnect: track,
     reconnected: (n: LinkGoggles) => { live = n; },
-    detail: r.opts.verbose ? (line: string, writing: boolean) => progress({ json: r.json, out })(`  ${writing ? "[writing] " : ""}${line}`) : undefined,
+    detail: r.opts.verbose ? (line: string, writing: boolean) => progress({ json: r.json, out })(tr("  {value}{line}", { value: writing ? "[writing] " : "", line: line })) : undefined,
   });
   try { return await run({ g, dev, firmware: fw, o }); } finally { await live.link.close().catch(() => {}); if (live !== g) await g.link.close().catch(() => {}); }
 }
@@ -197,19 +198,19 @@ const readingOptions = (c: Command): Command => bundleOptions(deviceOptions(c));
 async function framesNote(g: LinkGoggles, out: Out): Promise<void> {
   const r = sessionView(await g.status().catch(() => null)).report;
   if (r && r.frames === 0)
-    out(`warning: the UI drew no frames in its first ${r.t} s (screens off? something else holding the display? tg logs --all)`);
+    out(tr("warning: the UI drew no frames in its first {t} s (screens off? something else holding the display? tg logs --all)", { t: r.t }));
 }
 
 const png = (w: number, h: number, rgba: Uint8Array) => Buffer.from(encodePng(w, h, rgba));
 
-readingOptions(program.command("status").description("what is installed and running on the goggles"))
+readingOptions(program.command("status").description(tr("what is installed and running on the goggles")))
   .action(act<DeviceOpts & BundleOpts>(reading(async (r) => withGoggles(r, async ({ g, firmware: fw }) => {
     const s = await g.status();
     r.out(statusText(s, fw(s), terminalStyle()), { ok: true, installed: !!s, status: s, suspect: suspect(s) });
     return 0;
   }, { forceAdb: !!(r.opts.pr || r.opts.bundle) }))));
 
-deviceOptions(mod.command("installed").description("show installed mod release identities, legacy and incompatible mods"))
+deviceOptions(mod.command("installed").description(tr("show installed mod release identities, legacy and incompatible mods")))
   .action(act<DeviceOpts>(async (r) => {
     const { out } = r;
     return withGoggles(r, async ({ g }) => {
@@ -219,7 +220,7 @@ deviceOptions(mod.command("installed").description("show installed mod release i
         : mod.local ? `${mod.id} ${mod.version} local ZIP sha256:${mod.local.sha256}`
         : mod.incompatible ? `${mod.id} ${mod.version} incompatible: built for another tinkerglass version (${mod.incompatible.reason})${mod.incompatible.source ? `; update it from ${mod.incompatible.source}` : ""}`
         : `${mod.id} ${mod.version} (legacy: no release source)`) ?? [];
-      out(snapshot ? lines.join("\n") || "no mods installed" : "tinkerglass is not installed", {
+      out(snapshot ? lines.join(tr("\n")) || tr("no mods installed") : tr("tinkerglass is not installed"), {
         ok: true, snapshot,
       });
       return 0;
@@ -235,14 +236,14 @@ function marketplaceOptions(c: Command, apply: boolean): Command {
   deviceOptions(c);
   modSourceOptions(c);
   modVariantOptions(c);
-  c.argument("[sources...]", "repository URLs or mod ZIP files")
-    .requiredOption("--bundle <zip>", "the core-only platform zip")
-    .option("--remove <ids>", "mod IDs to remove (comma-separated)", csv, [])
-    .option("--updates", "update the installed marketplace mods instead of naming sources")
-    .option("--temporary", "a temporary RAM install");
+  c.argument("[sources...]", tr("repository URLs or mod ZIP files"))
+    .requiredOption("--bundle <zip>", tr("the core-only platform zip"))
+    .option("--remove <ids>", tr("mod IDs to remove (comma-separated)"), csv, [])
+    .option("--updates", tr("update the installed marketplace mods instead of naming sources"))
+    .option("--temporary", tr("a temporary RAM install"));
   if (apply) {
-    c.addOption(new Option("--confirm <hash>", "install exactly the plan mod plan showed").conflicts("yes"))
-      .option("--yes", "do not ask");
+    c.addOption(new Option("--confirm <hash>", tr("install exactly the plan mod plan showed")).conflicts("yes"))
+      .option("--yes", tr("do not ask"));
   }
   return c;
 }
@@ -252,14 +253,14 @@ async function marketplaceCmd(r: Run<MarketOpts>, apply: boolean): Promise<numbe
     const temporary = !!opts.temporary;
     const confirmation = opts.confirm;
     if (apply && confirmation !== undefined && !/^[0-9a-f]{64}$/.test(confirmation))
-      throw new Error("--confirm needs the full confirmation from mod plan");
+      throw new Error(tr("--confirm needs the full confirmation from mod plan"));
     const file = opts.bundle;
-    if (opts.updates && args.length) throw new Error("--updates cannot be combined with repository URLs or mod ZIPs");
+    if (opts.updates && args.length) throw new Error(tr("--updates cannot be combined with repository URLs or mod ZIPs"));
     const variant = modSelection(opts);
     if (variant && (opts.updates || args.length !== 1 || !/^https?:\/\//i.test(args[0]) || !opts.modProxy))
-      throw new Error("an exact mod variant requires one repository URL and --mod-proxy, without --updates");
+      throw new Error(tr("an exact mod variant requires one repository URL and --mod-proxy, without --updates"));
     const remove = opts.remove;
-    if (remove.some((id) => !/^[a-z][a-z0-9_]{1,31}$/.test(id))) throw new Error("--remove needs comma-separated mod IDs");
+    if (remove.some((id) => !/^[a-z][a-z0-9_]{1,31}$/.test(id))) throw new Error(tr("--remove needs comma-separated mod IDs"));
     const read = modReader(opts);
     const sources = args.filter((arg) => /^https?:\/\//i.test(arg))
       .map((arg) => variant ? { source: modSource(arg), ...variant } : modSource(arg));
@@ -267,10 +268,10 @@ async function marketplaceCmd(r: Run<MarketOpts>, apply: boolean): Promise<numbe
     for (const path of args.filter((arg) => !/^https?:\/\//i.test(arg))) {
       let stat: ReturnType<typeof statSync>;
       try { stat = statSync(path); }
-      catch { throw new Error(`${path} is neither an https:// repository URL nor a mod ZIP file`); }
-      if (!stat.isFile() || stat.size > device.limits.ram_bytes) throw new Error(`invalid or oversized mod ZIP: ${path}`);
+      catch { throw new Error(tr("{path} is neither an https:// repository URL nor a mod ZIP file", { path: path })); }
+      if (!stat.isFile() || stat.size > device.limits.ram_bytes) throw new Error(tr("invalid or oversized mod ZIP: {path}", { path: path }));
       const archive = new Uint8Array(readFileSync(path));
-      if (archive.length > device.limits.ram_bytes) throw new Error(`oversized mod ZIP: ${path}`);
+      if (archive.length > device.limits.ram_bytes) throw new Error(tr("oversized mod ZIP: {path}", { path: path }));
       local.push(await readLocalModRelease(archive));
     }
     const platform = await readBundle(new Uint8Array(readFileSync(file)), "local");
@@ -278,57 +279,57 @@ async function marketplaceCmd(r: Run<MarketOpts>, apply: boolean): Promise<numbe
     const cur = await g.status();
     const firmware = fwOf(cur);
     const snapshot = await readInstalledMods(g);
-    if (snapshot?.ram && !temporary) throw new Error("end the temporary install before previewing a persistent marketplace install");
+    if (snapshot?.ram && !temporary) throw new Error(tr("end the temporary install before previewing a persistent marketplace install"));
     const readExact = (source: ModSource, identity: ModReleaseIdentity) =>
       read(source, identity.tag, { sha256: identity.sha256 });
     const readLatest = (source: ModSource, selection?: { id: string; tag?: string; sha256?: string; installed?: { tag: string; sha256: string } }) =>
       read(source, selection?.tag, { ...selection, compatibility: { platform: firmware.platform, firmware: firmware.version, sdk: platform.meta.sdk } });
     const readLocal = (mod: NonNullable<typeof snapshot>["mods"][number]) => {
-      if (!snapshot) throw new Error("installed snapshot unavailable");
+      if (!snapshot) throw new Error(tr("installed snapshot unavailable"));
       return readInstalledLocalMod(snapshot, mod, (path, limit) => g.link.readWhole(path, limit + 1));
     };
     const prepared = opts.updates
       ? await planMarketplaceUpdates(platform, snapshot, remove, firmware.version, readExact, readLatest, readLocal, firmware.platform)
       : await planMarketplace(platform, snapshot, sources, remove, firmware.version, readExact, readLatest, local, readLocal, firmware.platform);
-    if (temporary && !fitsRamInstall(prepared.plan)) throw new Error("install exceeds RAM size limit");
+    if (temporary && !fitsRamInstall(prepared.plan)) throw new Error(tr("install exceeds RAM size limit"));
     if (JSON.stringify(snapshot) !== JSON.stringify(await readInstalledMods(g)))
-      throw new Error("installed set changed while preparing the preview");
+      throw new Error(tr("installed set changed while preparing the preview"));
     const bootStart = !!(await g.status())?.armed;
     const confirm = await sha256Hex(new TextEncoder().encode(JSON.stringify({
       snapshot, index: prepared.plan.index, changes: prepared.changes, firmware: firmware.version, bootStart, temporary,
     })));
     const lines = prepared.changes.map((change) => {
       const describe = (item: typeof change.from | typeof change.to) => item
-        ? `${item.version} ${item.identity ? `${item.identity.source} ${item.identity.tag} sha256:${item.identity.sha256}` : "localSha256" in item && item.localSha256 ? `local ZIP sha256:${item.localSha256}` : "(local or legacy)"}`
+        ? tr("{version} {value}", { version: item.version, value: item.identity ? `${item.identity.source} ${item.identity.tag} sha256:${item.identity.sha256}` : "localSha256" in item && item.localSha256 ? `local ZIP sha256:${item.localSha256}` : "(local or legacy)" })
         : "none";
       return `${change.action} ${change.id}: ${describe(change.from)} -> ${describe(change.to)}`;
     });
-    lines.unshift(`${apply ? "plan" : "preview only"}: ${temporary ? "temporary install" : "tinkerglass"} ${platform.meta.version}, ${prepared.plan.dir}${apply ? "" : "; no device changes"}`);
-    lines.push(`boot start: ${temporary ? "off for temporary install" : bootStart ? "keep armed" : "off"}`);
+    lines.unshift(tr("{value}: {value2} {version}, {dir}{value3}", { value: apply ? "plan" : "preview only", value2: temporary ? "temporary install" : "tinkerglass", version: platform.meta.version, dir: prepared.plan.dir, value3: apply ? "" : "; no device changes" }));
+    lines.push(tr("boot start: {value}", { value: temporary ? "off for temporary install" : bootStart ? "keep armed" : "off" }));
     for (const change of prepared.changes)
       if (change.to) {
         if (change.to.capabilities.length) lines.push(`${change.id} declared behavior: ${change.to.capabilities.join("; ")}`);
         if (change.to.panel) lines.push(`${change.id} includes a web panel`);
       }
     lines.push(...prepared.plan.warnings.map((warning) => `warning: ${warning}`));
-    lines.push("mods run with device privileges; verify each repository or ZIP before installation");
+    lines.push(tr("mods run with device privileges; verify each repository or ZIP before installation"));
     if (!apply) lines.push(`to install this exact plan, run mod apply with the same arguments (it asks first), or add --confirm=${confirm}`);
     if (apply) {
       if (confirmation !== undefined) {
-        if (confirmation !== confirm) throw new Error("confirmation does not match the current plan; run mod plan again");
+        if (confirmation !== confirm) throw new Error(tr("confirmation does not match the current plan; run mod plan again"));
       } else if (!opts.yes) {
         if (r.json || !process.stdin.isTTY)
-          throw new Error("mod apply needs --confirm=<hash> from mod plan or --yes when it cannot ask");
+          throw new Error(tr("mod apply needs --confirm=<hash> from mod plan or --yes when it cannot ask"));
         out(lines.join("\n"));
         const rl = createInterface({ input: process.stdin, output: process.stdout });
-        const answer = await rl.question("apply this plan? [y/N] ").finally(() => rl.close());
+        const answer = await rl.question(tr("apply this plan? [y/N] ")).finally(() => rl.close());
         if (!/^y(es)?$/i.test(answer.trim())) {
-          out("not installed; the goggles are unchanged", { ok: false, aborted: true });
+          out(tr("not installed; the goggles are unchanged"), { ok: false, aborted: true });
           return 1;
         }
       } else if (!r.json) out(lines.join("\n"));
       if (JSON.stringify(snapshot) !== JSON.stringify(await readInstalledMods(g)))
-        throw new Error("installed set changed before installation");
+        throw new Error(tr("installed set changed before installation"));
       let live = g;
       const base = o(out);
       const result = await backendOf(firmware).install(g, prepared.bundle, {
@@ -338,14 +339,14 @@ async function marketplaceCmd(r: Run<MarketOpts>, apply: boolean): Promise<numbe
         ...base, firmware, service: serviceChannel(r, firmware), target: temporary ? "ram" : "vendor", client: `tg marketplace ${platform.meta.version}`,
         preflight: async () => {
           if (JSON.stringify(snapshot) !== JSON.stringify(await readInstalledMods(live)))
-            throw new Error("installed set changed before installation");
+            throw new Error(tr("installed set changed before installation"));
           if (!!(await live.status())?.armed !== bootStart)
-            throw new Error("boot start changed before installation");
+            throw new Error(tr("boot start changed before installation"));
         },
         usbSwitch: !temporary,
         reconnected: (n) => { live = n; base.reconnected?.(n); },
       });
-      out(result.ok ? `${result.plan.dir} installed and healthy` : `failed: ${result.error}${result.rolledBack ? " (rolled back)" : ""}`, {
+      out(result.ok ? tr("{dir} installed and healthy", { dir: result.plan.dir }) : tr("failed: {error}{value}", { error: result.error ?? "", value: result.rolledBack ? " (rolled back)" : "" }), {
         ok: result.ok, dir: result.plan.dir, rolledBack: result.rolledBack, error: result.error, suspect: result.suspect,
       });
       return result.ok ? 0 : 1;
@@ -358,10 +359,10 @@ async function marketplaceCmd(r: Run<MarketOpts>, apply: boolean): Promise<numbe
     });
 }
 
-marketplaceOptions(mod.command("plan").description("preview a complete marketplace mod set without installing it"), false)
+marketplaceOptions(mod.command("plan").description(tr("preview a complete marketplace mod set without installing it")), false)
   .action(act<MarketOpts>((r) => marketplaceCmd(r, false)));
 
-marketplaceOptions(mod.command("apply").description("install a marketplace mod set: shows the plan and asks first (--yes: no question; --confirm=<hash>: install exactly the plan mod plan showed)"), true)
+marketplaceOptions(mod.command("apply").description(tr("install a marketplace mod set: shows the plan and asks first (--yes: no question; --confirm=<hash>: install exactly the plan mod plan showed)")), true)
   .action(act<MarketOpts>((r) => marketplaceCmd(r, true)));
 
 /** --since: "90s", "5m", "2h", "session" (the running session's UI start) or a date → epoch ms */
@@ -375,11 +376,11 @@ async function sinceMs(g: LinkGoggles, v: string | undefined, now: number): Prom
     const pid = log.findLast((l) => / tgd\[\d+\] (start|boot): /.test(l))?.match(/ tgd\[(\d+)\]/)?.[1];
     const first = pid ? log.find((l) => l.includes(` tgd[${pid}] `)) : undefined;
     const t = first ? Date.parse(first.slice(0, 24)) : NaN;
-    if (Number.isNaN(t)) throw new Error("--since=session: no session start in the log");
+    if (Number.isNaN(t)) throw new Error(tr("--since=session: no session start in the log"));
     return t;
   }
   const t = Date.parse(v);
-  if (Number.isNaN(t)) throw new Error(`--since=${v}: use 90s, 5m, 2h, session or a date`);
+  if (Number.isNaN(t)) throw new Error(tr("--since={v}: use 90s, 5m, 2h, session or a date", { v: v }));
   return t;
 }
 
@@ -398,7 +399,7 @@ async function timeline(dev: Device, g: LinkGoggles, lines: number): Promise<Tim
   }
   // without a clock or an uptime the bridge and kernel lines can't be placed: leave them out
   if (!Number.isFinite(boot)) {
-    note("bridge and kernel lines left out: the goggles' uptime is not readable");
+    note(tr("bridge and kernel lines left out: the goggles' uptime is not readable"));
     return out;
   }
   for (const [mod, tag] of [["pcdisplay", "bridge"], ["screencast", "screencast"]]) {
@@ -421,15 +422,15 @@ async function timeline(dev: Device, g: LinkGoggles, lines: number): Promise<Tim
   return out;
 }
 
-readingOptions(program.command("logs").description("the goggles' tinkerglass log; --all: one timeline with the PC Display and Screen Cast bridge (B) and kernel (K) logs, in wall time"))
-  .option("-f, --follow", "keep showing new lines")
-  .option("--mod <id>", "one module")
-  .option("--lines <n>", "how many lines of each log", int(1), 300)
-  .option("--since <when>", "90s, 5m, 2h, session or a date")
-  .option("--grep <regex>", "only lines matching (case-insensitive)")
-  .option("--all", "one timeline of the log, the bridges' logs and the kernel's")
-  .option("--bridge", "the PC Display bridge log alone")
-  .option("--report [file]", "write every log, whole, as the app's report")
+readingOptions(program.command("logs").description(tr("the goggles' tinkerglass log; --all: one timeline with the PC Display and Screen Cast bridge (B) and kernel (K) logs, in wall time")))
+  .option("-f, --follow", tr("keep showing new lines"))
+  .option("--mod <id>", tr("one module"))
+  .option("--lines <n>", tr("how many lines of each log"), int(1), 300)
+  .option("--since <when>", tr("90s, 5m, 2h, session or a date"))
+  .option("--grep <regex>", tr("only lines matching (case-insensitive)"))
+  .option("--all", tr("one timeline of the log, the bridges' logs and the kernel's"))
+  .option("--bridge", tr("the PC Display bridge log alone"))
+  .option("--report [file]", tr("write every log, whole, as the app's report"))
   .action(act<DeviceOpts & BundleOpts & { follow?: boolean; mod?: string; lines: number; since?: string; grep?: string; all?: boolean; bridge?: boolean; report?: string | true }>(reading(async (c) => {
     const { opts, out } = c;
     const { g, reconnect, firmware: fw } = await linked(opts, { forceAdb: !!(opts.pr || opts.bundle) });
@@ -439,7 +440,7 @@ readingOptions(program.command("logs").description("the goggles' tinkerglass log
       const s = await g.status().catch(() => null);
       const r = await collectReport(g, { client: "tg", platform: `${process.platform} ${process.arch}, node ${process.version}`, firmware: fw(s).version, status: s });
       writeFileSync(file, JSON.stringify(r, null, 2) + "\n");
-      out(`${file}: ${Object.keys(r.logs).join(", ")}`, { ok: true, file });
+      out(tr("{file}: {join}", { file: file, join: Object.keys(r.logs).join(", ") }), { ok: true, file });
       return 0;
     }
     const { mod, lines } = opts;
@@ -481,7 +482,7 @@ readingOptions(program.command("logs").description("the goggles' tinkerglass log
       const join = new LogJoin(seen);
       for (;;) {
         while (fresh.length) for (const l of join.push(fresh.shift()!)) out(l, { line: l });
-        if (g.link.lost) throw new Error(`the log subscription ended: ${g.link.lost.message}`);
+        if (g.link.lost) throw new Error(tr("the log subscription ended: {message}", { message: g.link.lost.message }));
         await new Promise<void>((r) => { wake = r; });
       }
     } finally { await g.link.close(); }
@@ -511,29 +512,29 @@ async function installCmd(r: Run<InstallOpts>, target: "vendor" | "ram"): Promis
   const fw = fwOf(cur), backend = backendOf(fw);
   if (target === "ram") requirePart(fw, "ram", "a temporary install");
   const bundle = await loadBundle(r, fw.platform, hasLocalMods, localNames);
-  if (fw.status !== "supported") out(`warning: firmware ${fw.version ?? "unknown"} is ${fw.status}${fw.latest ? `; only ${fw.latest} is supported` : ` on ${fw.platform}`}`);
+  if (fw.status !== "supported") out(tr("warning: firmware {value} is {status}{value2}", { value: fw.version ?? "unknown", status: fw.status, value2: fw.latest ? `; only ${fw.latest} is supported` : ` on ${fw.platform}` }));
   const readInstalled = () => readInstalledMods(g);
   const installedSnapshot = await readInstalled();
   if (target === "vendor" && installedSnapshot?.ram)
-    throw new Error("end the temporary install before installing persistently; the underlying install must be previewed");
+    throw new Error(tr("end the temporary install before installing persistently; the underlying install must be previewed"));
   if ((opts.preview || opts.confirm !== undefined) && !hasLocalMods)
-    throw new Error("--preview and --confirm require development mods in ./mods or ./mods-external and a temporary install");
+    throw new Error(tr("--preview and --confirm require development mods in ./mods or ./mods-external and a temporary install"));
   if (hasLocalMods && (sources.length || installedSnapshot?.mods.length || opts.preview || opts.confirm !== undefined)) {
     if (opts.bootStart !== undefined)
-      throw new Error("boot-start options cannot be combined with a local temporary install preview");
-    if (opts.mods) throw new Error("use positional local IDs instead of --mods for a local preview");
+      throw new Error(tr("boot-start options cannot be combined with a local temporary install preview"));
+    if (opts.mods) throw new Error(tr("use positional local IDs instead of --mods for a local preview"));
     const localIds = bundle.meta.mods.filter((mod) => !mod.manifest.id.startsWith("core.")).map((mod) => mod.manifest.id);
     const selected = localNames.length ? localNames : localIds;
-    if (selected.some((id) => !localIds.includes(id))) throw new Error("positional IDs must name local mods");
+    if (selected.some((id) => !localIds.includes(id))) throw new Error(tr("positional IDs must name local mods"));
     const read = modReader(opts);
     const prepared = await planLocalMods(bundle, installedSnapshot, selected, fw.version,
       (source, identity) => read(source, identity.tag, { sha256: identity.sha256 }),
       (mod) => {
-        if (!installedSnapshot) throw new Error("installed snapshot unavailable");
+        if (!installedSnapshot) throw new Error(tr("installed snapshot unavailable"));
         return readInstalledLocalMod(installedSnapshot, mod, (path, limit) => g.link.readWhole(path, limit + 1));
       }, { sources, readLatest: (source, selection) => read(source, undefined, selection) }, fw.platform);
     if (JSON.stringify(installedSnapshot) !== JSON.stringify(await readInstalled()))
-      throw new Error("installed set changed while preparing the preview");
+      throw new Error(tr("installed set changed while preparing the preview"));
     const confirmation = await sha256Hex(new TextEncoder().encode(JSON.stringify({
       snapshot: installedSnapshot, index: prepared.plan.index, changes: prepared.changes,
       firmware: fw.version,
@@ -542,7 +543,7 @@ async function installCmd(r: Run<InstallOpts>, target: "vendor" | "ram"): Promis
       const lines = prepared.changes.map((change) => {
         const from = change.from ? `${change.from.version} ${change.from.identity
           ? `${change.from.identity.source} ${change.from.identity.tag} sha256:${change.from.identity.sha256}`
-          : change.from.localSha256 ? `local ZIP sha256:${change.from.localSha256}` : "(legacy or local source unknown)"}` : "none";
+          : change.from.localSha256 ? tr("local ZIP sha256:{localSha256}", { localSha256: change.from.localSha256 }) : tr("(legacy or local source unknown)")}` : tr("none");
         const to = !change.to ? "none"
           : change.to.identity ? `${change.to.version} ${change.to.identity.source} ${change.to.identity.tag} sha256:${change.to.identity.sha256}`
           : change.to.localSha256 ? `${change.to.version} local ZIP sha256:${change.to.localSha256}` : `${change.to.version} local directory`;
@@ -559,7 +560,7 @@ async function installCmd(r: Run<InstallOpts>, target: "vendor" | "ram"): Promis
       return 0;
     }
     if (opts.confirm !== confirmation)
-      throw new Error("local temporary install needs the current confirmation; run dev push with --preview");
+      throw new Error(tr("local temporary install needs the current confirmation; run dev push with --preview"));
     const result = await backend.install(g, prepared.bundle, {
       mods: prepared.plan.mods.filter((mod) => !mod.manifest.id.startsWith("core.")).map((mod) => mod.manifest.id),
       bootStart: false,
@@ -567,15 +568,15 @@ async function installCmd(r: Run<InstallOpts>, target: "vendor" | "ram"): Promis
       ...o(out), firmware: fw, target: "ram", client: `tg local ${bundle.meta.version}`,
       preflight: async () => {
         if (JSON.stringify(installedSnapshot) !== JSON.stringify(await readInstalled()))
-          throw new Error("installed set changed before installation");
+          throw new Error(tr("installed set changed before installation"));
       },
     });
-    out(result.ok ? `${result.plan.dir} running from RAM and healthy` : `failed: ${result.error}${result.rolledBack ? " (rolled back)" : ""}`,
+    out(result.ok ? tr("{dir} running from RAM and healthy", { dir: result.plan.dir }) : tr("failed: {error}{value}", { error: result.error ?? "", value: result.rolledBack ? " (rolled back)" : "" }),
       { ok: result.ok, dir: result.plan.dir, rolledBack: result.rolledBack, error: result.error, suspect: result.suspect });
     return result.ok ? 0 : 1;
   }
   if (installedSnapshot?.mods.length)
-    throw new Error("installed mods require mod plan and mod apply; this command would replace them without a preview");
+    throw new Error(tr("installed mods require mod plan and mod apply; this command would replace them without a preview"));
   const listed = opts.mods;
   const pushed = args;
   const installed = (cur?.mods ?? []).filter((m) => m.kind !== "core").map((m) => m.id);
@@ -583,10 +584,10 @@ async function installCmd(r: Run<InstallOpts>, target: "vendor" | "ram"): Promis
     : hasLocalMods ? bundle.meta.mods.filter((mod) => !mod.manifest.id.startsWith("core.")).map((mod) => mod.manifest.id)
     : installed.length ? installed : defaultSelection(bundle, fw.platform));
   if (opts.bootStart === true && !fw.bootStart)
-    throw new Error(`boot start is not possible on firmware ${fw.version ?? "unknown"}: ${fw.bootStartNote ?? "untested"}`);
+    throw new Error(tr("boot start is not possible on firmware {value}: {value2}", { value: fw.version ?? "unknown", value2: fw.bootStartNote ?? "untested" }));
   // reinstalling keeps a boot start the user armed; it is never turned on implicitly
   const keep = !!cur?.armed && target === "vendor" && opts.bootStart !== false;
-  if (opts.bootStart === false && cur?.armed) out("boot start will be off after this install");
+  if (opts.bootStart === false && cur?.armed) out(tr("boot start will be off after this install"));
   let live = g;   // the USB switch replaces the ADB connection
   const base = o(out);
   const phase = progress(r);
@@ -594,45 +595,45 @@ async function installCmd(r: Run<InstallOpts>, target: "vendor" | "ram"): Promis
     ...base, firmware: fw, service: serviceChannel(r, fw), target, client: `tg ${bundle.meta.version}${pr ? ` PR #${pr}` : ""}`,
     preflight: async () => {
       if (JSON.stringify(installedSnapshot) !== JSON.stringify(await readInstalled()))
-        throw new Error("installed set changed before installation");
+        throw new Error(tr("installed set changed before installation"));
     },
     usbSwitch: target === "vendor",
-    step: (st) => { if (st === "commit") phase(target === "ram" ? "commit (RAM)" : "commit: the dangerous write starts (keep the goggles powered)"); if (st === "start" && target === "vendor") phase("commit done: the dangerous write is over"); },
+    step: (st) => { if (st === "commit") phase(target === "ram" ? tr("commit (RAM)") : tr("commit: the dangerous write starts (keep the goggles powered)")); if (st === "start" && target === "vendor") phase(tr("commit done: the dangerous write is over")); },
     reconnected: (n) => { live = n; base.reconnected?.(n); },
   });
   out(res.ok
-    ? `${res.plan.dir} ${target === "ram" ? "running from RAM (a reboot restores the previous state)" : "installed"} and healthy`
-    : `failed: ${res.error}${res.rolledBack ? " (rolled back)" : ""}`,
+    ? tr("{dir} {value} and healthy", { dir: res.plan.dir, value: target === "ram" ? "running from RAM (a reboot restores the previous state)" : "installed" })
+    : tr("failed: {error}{value}", { error: res.error ?? "", value: res.rolledBack ? " (rolled back)" : "" }),
   { ok: res.ok, dir: res.plan.dir, mods: res.plan.mods.map((m) => m.manifest.id), rolledBack: res.rolledBack, error: res.error, suspect: res.suspect, warnings: res.plan.warnings });
   if (res.ok && !r.json) await framesNote(live, out);
   return res.ok ? 0 : 1;
   });
 }
 
-deviceOptions(bundleOptions(program.command("install").description("install on /vendor (persistent); --bundle=zip, the working tree, or (an installed copy, without a checkout) the bundle it carries")))
-  .option("--mods <ids>", "the mods to install (comma-separated)", csv)
-  .option("--boot-start", "start at power-on")
-  .option("--no-boot-start", "do not start at power-on (an armed boot start is kept otherwise)")
+deviceOptions(bundleOptions(program.command("install").description(tr("install on /vendor (persistent); --bundle=zip, the working tree, or (an installed copy, without a checkout) the bundle it carries"))))
+  .option("--mods <ids>", tr("the mods to install (comma-separated)"), csv)
+  .option("--boot-start", tr("start at power-on"))
+  .option("--no-boot-start", tr("do not start at power-on (an armed boot start is kept otherwise)"))
   .action(act<InstallOpts>((r) => installCmd(r, "vendor")));
 
-modSourceOptions(deviceOptions(bundleOptions(dev.command("push").description("build the working tree (or a pull request's CI bundle: --pr=<n>, needs gh) and install it to RAM (gone after a reboot) — the dev loop"), { repo: true })))
-  .argument("[mods...]", "mods or repository URLs")
-  .option("--experimental", "include experimental mods")
-  .addOption(new Option("--preview", "show what a temporary install of development mods would change").conflicts(["confirm", "undo"]))
-  .addOption(new Option("--confirm <hash>", "install exactly the plan --preview showed").conflicts(["preview", "undo"]))
-  .addOption(new Option("--undo", "end the temporary install now, as a restart would").conflicts(["preview", "confirm"]))
+modSourceOptions(deviceOptions(bundleOptions(dev.command("push").description(tr("build the working tree (or a pull request's CI bundle: --pr=<n>, needs gh) and install it to RAM (gone after a reboot) — the dev loop")), { repo: true })))
+  .argument("[mods...]", tr("mods or repository URLs"))
+  .option("--experimental", tr("include experimental mods"))
+  .addOption(new Option("--preview", tr("show what a temporary install of development mods would change")).conflicts(["confirm", "undo"]))
+  .addOption(new Option("--confirm <hash>", tr("install exactly the plan --preview showed")).conflicts(["preview", "undo"]))
+  .addOption(new Option("--undo", tr("end the temporary install now, as a restart would")).conflicts(["preview", "confirm"]))
   .action(act<InstallOpts>(async (r) => {
     if (!r.opts.undo) return installCmd(r, "ram");
     return withGoggles(r, async ({ g, firmware: fw }) => {
-      requirePart(fw(await g.status()), "ram", "a temporary install");
+      requirePart(fw(await g.status()), "ram", tr("a temporary install"));
       const left = await g.link.leaveRam();
-      r.out(left.message + (/^RAM try ended/.test(left.message) ? " (tg start runs it)" : ""), { ok: true, message: left.message });
+      r.out(left.message + (/^RAM try ended/.test(left.message) ? tr(" (tg start runs it)") : tr("")), { ok: true, message: left.message });
       return 0;
     });
   }));
 
-deviceOptions(program.command("uninstall").description("remove tinkerglass from the goggles"))
-  .option("--purge", "also remove settings and data")
+deviceOptions(program.command("uninstall").description(tr("remove tinkerglass from the goggles")))
+  .option("--purge", tr("also remove settings and data"))
   .action(act<DeviceOpts & { purge?: boolean }>(async (r) => {
     const { left } = await withGoggles(r, async ({ g, firmware, o }) => {
       const fw = firmware(await g.status());
@@ -643,39 +644,39 @@ deviceOptions(program.command("uninstall").description("remove tinkerglass from 
   }));
 
 /** What boot start does by itself, for safety (the web app shows the same note, host/core). */
-const ARMED_NOTE = `armed. ${bootStartText("with tg boot on")}\ntg status shows the last boot.`;
+const ARMED_NOTE = tr("armed. {value}\ntg status shows the last boot.", { value: bootStartText("with tg boot on") });
 
-deviceOptions(program.command("stop").description("stop the mods; the stock UI comes back"))
+deviceOptions(program.command("stop").description(tr("stop the mods; the stock UI comes back")))
   .action(act<DeviceOpts>((r) => withGoggles(r, async ({ g }) => {
     const s = await g.link.stop();
     r.out(s.message || "stopped", { ok: true, message: s.message });
     return 0;
   })));
 
-deviceOptions(program.command("reboot").description("reboot the goggles (the running session does it: init refuses that to the ADB shell)"))
+deviceOptions(program.command("reboot").description(tr("reboot the goggles (the running session does it: init refuses that to the ADB shell)")))
   .action(act<DeviceOpts>((r) => withGoggles(r, async ({ g }) => {
     await g.link.power(false);
-    r.out("the goggles are rebooting", { ok: true });
+    r.out(tr("the goggles are rebooting"), { ok: true });
     return 0;
   })));
 
-deviceOptions(program.command("shutdown").description("switch the goggles off (the running session does it, as for a reboot; the power button turns them on)"))
+deviceOptions(program.command("shutdown").description(tr("switch the goggles off (the running session does it, as for a reboot; the power button turns them on)")))
   .action(act<DeviceOpts>((r) => withGoggles(r, async ({ g }) => {
     await g.link.power(true);
-    r.out("the goggles are switching off", { ok: true });
+    r.out(tr("the goggles are switching off"), { ok: true });
     return 0;
   })));
 
-deviceOptions(program.command("rollback").description("swap back to the previous version; running mods are not stopped"))
+deviceOptions(program.command("rollback").description(tr("swap back to the previous version; running mods are not stopped")))
   .action(act<DeviceOpts>((r) => withGoggles(r, async ({ g, firmware: fw, o }) => {
-    requirePart(fw(await g.status()), "rollback", "tg rollback");
-    progress(r)("rolling back: this writes /vendor, do not switch the goggles off until it ends…");
+    requirePart(fw(await g.status()), "rollback", tr("tg rollback"));
+    progress(r)(tr("rolling back: this writes /vendor, do not switch the goggles off until it ends…"));
     const back = await g.link.rollback(o(r.out).detail);
     r.out(back.message, { ok: back.code === Code.OK, swapped: !!back.rolled?.swapped, current: back.rolled?.current ?? null });
     return back.code === Code.OK ? 0 : 1;
   })));
 
-deviceOptions(dev.command("usb").description("tinkerglass USB mode: two link interfaces next to DJI's interfaces, ADB without a DUML enable. on|off: the setting for boot start (on by default); switch: enter the mode now in this session, without a boot start (lasts until the goggles restart; ADB drops for a few seconds)"))
+deviceOptions(dev.command("usb").description(tr("tinkerglass USB mode: two link interfaces next to DJI's interfaces, ADB without a DUML enable. on|off: the setting for boot start (on by default); switch: enter the mode now in this session, without a boot start (lasts until the goggles restart; ADB drops for a few seconds)")))
   .addArgument(new Argument("[mode]").choices(["on", "off", "switch"]))
   .action(act<DeviceOpts>(async (r) => {
     const [arg] = r.args;
@@ -688,41 +689,41 @@ deviceOptions(dev.command("usb").description("tinkerglass USB mode: two link int
         const u = await d.link.usb();
         if (live !== d) await live.link.close().catch(() => {});
         await d.link.close().catch(() => {});
-        r.out(u.active ? `in the tinkerglass USB mode (sys.usb.config ${u.config})` : "not switched (see above)", { ok: u.active, ...u });
+        r.out(u.active ? tr("in the tinkerglass USB mode (sys.usb.config {config})", { config: u.config }) : tr("not switched (see above)"), { ok: u.active, ...u });
         return u.active ? 0 : 1;
       }
       const state = await g.link.usb(arg === "on" ? UsbAction.ON : arg === "off" ? UsbAction.OFF : UsbAction.UNSPECIFIED);
-      r.out(`USB mode ${state.enabled ? "on" : "off"} at boot start (${state.active ? "active now" : "not active now"}; sys.usb.config ${state.config})`, { ok: true, ...state });
+      r.out(tr("USB mode {value} at boot start ({value2}; sys.usb.config {config})", { value: state.enabled ? "on" : "off", value2: state.active ? "active now" : "not active now", config: state.config }), { ok: true, ...state });
       return 0;
     });
   }));
 
-deviceOptions(program.command("boot").description("start at power-on: on = at every normal power-on (also re-arms after it paused itself), off = only when started (tg start, the app), never = the kill switch: no session at all, at power-on or by hand, until on or off"))
+deviceOptions(program.command("boot").description(tr("start at power-on: on = at every normal power-on (also re-arms after it paused itself), off = only when started (tg start, the app), never = the kill switch: no session at all, at power-on or by hand, until on or off")))
   .addArgument(new Argument("<mode>").choices(BOOT_MODES))
   .action(act<DeviceOpts>(async (r) => {
     const mode = r.args[0] as BootMode;
     return withGoggles(r, async ({ g, firmware, o }) => {
     const s = await g.status().catch(() => null), fw = firmware(s);
-    if (mode === "on" && s?.ram) throw new Error("a temporary install is running: tg dev push --undo (or restart the goggles) first, then tg boot on");
+    if (mode === "on" && s?.ram) throw new Error(tr("a temporary install is running: tg dev push --undo (or restart the goggles) first, then tg boot on"));
     const res = { ok: true, message: await backendOf(fw).setBootMode(g, mode, { ...o(r.out), service: serviceChannel(r, fw) }) };
     if (mode === "on") await usbIfWanted(g, o(r.out));
     r.out(mode === "on" ? ARMED_NOTE
-      : mode === "never" ? "never: no session starts, at power-on or by hand (the kill switch), until tg boot on or off"
-      : `boot start off (the trigger is removed)${s?.ram ? "; to turn it on again: tg dev push --undo (or a restart), then tg boot on" : ""}`, res);
+      : mode === "never" ? tr("never: no session starts, at power-on or by hand (the kill switch), until tg boot on or off")
+      : tr("boot start off (the trigger is removed){value}", { value: s?.ram ? "; to turn it on again: tg dev push --undo (or a restart), then tg boot on" : "" }), res);
     return 0;
     });
   }));
 
-deviceOptions(program.command("start").description("start the mods exactly as at boot (stock UI's SELinux domain, permissive), wait until healthy; a running session reloads its UI instead (no stock UI in between, no settle wait)"))
-  .option("--full", "stop a running session and start anew")
+deviceOptions(program.command("start").description(tr("start the mods exactly as at boot (stock UI's SELinux domain, permissive), wait until healthy; a running session reloads its UI instead (no stock UI in between, no settle wait)")))
+  .option("--full", tr("stop a running session and start anew"))
   .action(act<DeviceOpts & { full?: boolean }>((r) => withGoggles(r, async ({ g: g0, firmware, o }) => {
     let g = g0;
     const fw = firmware(await g.status()), backend = backendOf(fw);
     const sessionOpts = { ...o(r.out), service: serviceChannel(r, fw), reconnected: (n: LinkGoggles) => { g = n; } };
     g = await usbIfWanted(g, sessionOpts);
     const s = r.opts.full ? await backend.start(g, sessionOpts) : await backend.reload(g, sessionOpts);
-    r.out(s.ok ? "running and healthy"
-      : s.status?.session.running ? "not healthy after 90 s; see tg logs" : `stopped: ${s.status?.last_crash ?? "see tg logs"}`,
+    r.out(s.ok ? tr("running and healthy")
+      : s.status?.session.running ? tr("not healthy after 90 s; see tg logs") : tr("stopped: {value}", { value: s.status?.last_crash ?? "see tg logs" }),
     { ok: s.ok, status: s.status });
     if (s.ok && !r.json) await framesNote(g, r.out);
     if (g !== g0) await g.link.close().catch(() => {});
@@ -736,7 +737,7 @@ async function config(c: Run<DeviceOpts & BundleOpts>, mod: string, values: Reco
     const r = await changeConfig(g, mod, values);
     if (r.reload) {
       const fw = firmware(await g.status()), s = await backendOf(fw).reload(g, { ...o(c.out), service: serviceChannel(c, fw) });
-      if (!s.ok) throw new Error("the mods did not come back after the reload (tg logs)");
+      if (!s.ok) throw new Error(tr("the mods did not come back after the reload (tg logs)"));
     }
     return r;
   });
@@ -748,17 +749,17 @@ function localManifest(mod: string): Manifest | undefined {
   catch { return undefined; }   // a broken mod.json elsewhere must not fail a change already made
 }
 
-readingOptions(program.command("config").description("show or change a mod's settings (every value is checked against the installed version's schema first: an unknown key or a value it does not allow refuses the whole change; a change that is not live reloads the UI with the mods); passwords, and settings neither the installed version nor this checkout's mod.json declares, show only with --show-secrets"))
-  .argument("<mod>", "the mod's ID")
-  .argument("[settings...]", "key=value pairs to set")
-  .option("--show-secrets", "show passwords and undeclared settings")
+readingOptions(program.command("config").description(tr("show or change a mod's settings (every value is checked against the installed version's schema first: an unknown key or a value it does not allow refuses the whole change; a change that is not live reloads the UI with the mods); passwords, and settings neither the installed version nor this checkout's mod.json declares, show only with --show-secrets")))
+  .argument("<mod>", tr("the mod's ID"))
+  .argument("[settings...]", tr("key=value pairs to set"))
+  .option("--show-secrets", tr("show passwords and undeclared settings"))
   .action(act<DeviceOpts & BundleOpts & { showSecrets?: boolean }>(reading(async (c) => {
     const { out } = c;
     const [mod, ...sets] = c.args;
     const values: Record<string, string> = {};
     for (const s of sets) {
       const i = s.indexOf("=");
-      if (i < 1) throw new Error(`expected key=value, got ${s}`);
+      if (i < 1) throw new Error(tr("expected key=value, got {s}", { s: s }));
       values[s.slice(0, i)] = s.slice(i + 1);
     }
     const showAll = !!c.opts.showSecrets;
@@ -774,7 +775,7 @@ readingOptions(program.command("config").description("show or change a mod's set
       r = await config(c, mod, values);
     } catch (e) {
       if (!(e instanceof ConfigRefused)) throw e;
-      out(`error: ${e.message}`, { ok: false, error: e.message, mod, refused: e.problems });
+      out(tr("error: {message}", { message: e.message }), { ok: false, error: e.message, mod, refused: e.problems });
       return 1;
     }
     // the installed version describes its values; this checkout's mod.json only when the goggles cannot
@@ -784,14 +785,14 @@ readingOptions(program.command("config").description("show or change a mod's set
     const text = Object.entries(r.config).map(([k, v]) => {
       if (!hidden.includes(k)) return `${k}=${v}`;
       const unknown = !(declared && Object.hasOwn(declared, k));
-      return `${k}=(hidden: ${unknown ? "not declared by the installed version or this checkout; " : ""}--show-secrets shows it)`;
+      return tr("{k}=(hidden: {value}--show-secrets shows it)", { k: k, value: unknown ? "not declared by the installed version or this checkout; " : "" });
     });
     out(text.join("\n"), { ok: true, config: shown, hidden, reload: r.reload });
     return 0;
   })));
 
-deviceOptions(dev.command("shell").description("run a command in the goggles' root shell, stdout and stderr together (no args: interactive root shell over the control link); options go before the command"))
-  .argument("[command...]", "the command and its arguments")
+deviceOptions(dev.command("shell").description(tr("run a command in the goggles' root shell, stdout and stderr together (no args: interactive root shell over the control link); options go before the command")))
+  .argument("[command...]", tr("the command and its arguments"))
   .passThroughOptions()
   .action(act<DeviceOpts>((r) => withGoggles(r, async ({ g }) => {
     const { out } = r;
@@ -808,7 +809,7 @@ deviceOptions(dev.command("shell").description("run a command in the goggles' ro
         void sh.write(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength)).then(
           () => { if (!done) process.stdin.resume(); },
           (e) => {
-            if (!told) process.stderr.write(`\r\n[input lost: ${(e as Error).message}]\r\n`);
+            if (!told) process.stderr.write(tr("\r\n[input lost: {message}]\r\n", { message: (e as Error).message }));
             told = true;
             if (!done) process.stdin.resume();
           },
@@ -835,11 +836,11 @@ deviceOptions(dev.command("shell").description("run a command in the goggles' ro
     return res.code === 0 ? 0 : 1;
   })));
 
-snapOptions(deviceOptions(dev.command("open").description("start a mod's app as a tap in the goggles' menu does (e.g. tg dev open pcdisplay); see the menu file: tg dev shell cat /vendor/tinkerglass/current/menu")))
-  .argument("<entry>", "a menu entry or mod")
-  .option("--args <args>", "extra arguments, e.g. \"-V -H\"")
-  .option("--snap <file>", "screenshot afterwards")
-  .option("--settle <ms>", "wait before the screenshot", int(0), 1500)
+snapOptions(deviceOptions(dev.command("open").description(tr("start a mod's app as a tap in the goggles' menu does (e.g. tg dev open pcdisplay); see the menu file: tg dev shell cat /vendor/tinkerglass/current/menu"))))
+  .argument("<entry>", tr("a menu entry or mod"))
+  .option("--args <args>", tr("extra arguments, e.g. \"-V -H\""))
+  .option("--snap <file>", tr("screenshot afterwards"))
+  .option("--settle <ms>", tr("wait before the screenshot"), int(0), 1500)
   .action(act<DeviceOpts & SnapOpts & { args?: string; snap?: string; settle: number }>((r) => {
     const [name] = r.args;
     return withGoggles(r, async ({ dev }) => {
@@ -850,45 +851,45 @@ snapOptions(deviceOptions(dev.command("open").description("start a mod's app as 
         const shot = await snapShot(dev, r.opts, 2);
         writeFileSync(snap, png(shot.w, shot.h, shot.rgba));
       }
-      r.out(`started ${name}${snap ? `; ${snap}` : ""}`, { ok: true, app: name, snap });
+      r.out(tr("started {name}{value}", { name: name, value: snap ? `; ${snap}` : "" }), { ok: true, app: name, snap });
       return 0;
     });
   }));
 
-snapOptions(deviceOptions(dev.command("snap").description("screenshot of what the goggles' panel shows (FPV video, cameras and UI) as PNG; lists display effects the blend cannot draw")))
-  .argument("[file]", "the PNG to write (default snap-<time>.png)")
+snapOptions(deviceOptions(dev.command("snap").description(tr("screenshot of what the goggles' panel shows (FPV video, cameras and UI) as PNG; lists display effects the blend cannot draw"))))
+  .argument("[file]", tr("the PNG to write (default snap-<time>.png)"))
   .action(act<DeviceOpts & SnapOpts>((r) => withGoggles(r, async ({ dev }) => {
     const shot = await snapShot(dev, r.opts, 1);
     const file = r.args[0] ?? `snap-${Date.now()}.png`;
     writeFileSync(file, png(shot.w, shot.h, shot.rgba));
     const notes = shot.notes?.length ? `\n  note: ${shot.notes.join("\n  note: ")}` : "";
-    r.out(`${file} (${shot.w}x${shot.h})${notes}`, { ok: true, file, w: shot.w, h: shot.h, notes: shot.notes ?? [] });
+    r.out(tr("{file} ({w}x{h}){notes}", { file: file, w: shot.w, h: shot.h, notes: notes }), { ok: true, file, w: shot.w, h: shot.h, notes: shot.notes ?? [] });
     return 0;
   })));
 
-snapOptions(deviceOptions(dev.command("key").description(`press goggle buttons (${KEYS.join(", ")}), e.g. tg dev key DOWN DOWN OK`)))
-  .argument("<key...>", "the buttons, in order")
-  .option("--hold <ms>", "how long each is held", int(0), device.key_hold_ms)
-  .option("--gap <ms>", "pause between them", int(0), 250)
-  .option("--snap <file>", "screenshot afterwards")
-  .option("--settle <ms>", "wait before the screenshot", int(0), 400)
+snapOptions(deviceOptions(dev.command("key").description(tr("press goggle buttons ({join}), e.g. tg dev key DOWN DOWN OK", { join: KEYS.join(", ") }))))
+  .argument("<key...>", tr("the buttons, in order"))
+  .option("--hold <ms>", tr("how long each is held"), int(0), device.key_hold_ms)
+  .option("--gap <ms>", tr("pause between them"), int(0), 250)
+  .option("--snap <file>", tr("screenshot afterwards"))
+  .option("--settle <ms>", tr("wait before the screenshot"), int(0), 400)
   .action(act<DeviceOpts & SnapOpts & { hold: number; gap: number; snap?: string; settle: number }>((r) => {
     const keys = r.args.map((k) => k.toUpperCase());
     const bad = keys.filter((k) => !isKey(k));
-    if (bad.length) throw new Error(`unknown key: ${bad.join(", ")} (keys: ${KEYS.join(", ")})`);
+    if (bad.length) throw new Error(tr("unknown key: {join} (keys: {join2})", { join: bad.join(", "), join2: KEYS.join(", ") }));
     return withGoggles(r, async ({ dev }) => {
       await pressKeys(dev, keys as KeyName[], { holdMs: r.opts.hold, gapMs: r.opts.gap });
       const { snap } = r.opts;
-      if (!snap) { r.out(`pressed ${keys.join(" ")}`, { ok: true, keys }); return 0; }
+      if (!snap) { r.out(tr("pressed {join}", { join: keys.join(" ") }), { ok: true, keys }); return 0; }
       await sleep(r.opts.settle);
       const shot = await snapShot(dev, r.opts, 2);
       writeFileSync(snap, png(shot.w, shot.h, shot.rgba));
-      r.out(`pressed ${keys.join(" ")}; ${snap}`, { ok: true, keys, file: snap, w: shot.w, h: shot.h });
+      r.out(tr("pressed {join}; {snap}", { join: keys.join(" "), snap: snap }), { ok: true, keys, file: snap, w: shot.w, h: shot.h });
       return 0;
     });
   }));
 
-readingOptions(program.command("doctor").description("read-only check of this machine's tools (what is missing, how to get it) and of the goggles"))
+readingOptions(program.command("doctor").description(tr("read-only check of this machine's tools (what is missing, how to get it) and of the goggles")))
   .action(act<DeviceOpts & BundleOpts>(reading(async (a) => {
     const { out } = a;
     const checks: { name: string; ok: boolean; detail: string }[] = [];
@@ -896,19 +897,19 @@ readingOptions(program.command("doctor").description("read-only check of this ma
     const has = (c: string, arg = "--version") => spawnSync(c, [arg], { encoding: "utf8" }).status === 0;
     add("node >= 24", Number(process.versions.node.split(".")[0]) >= 24, `${process.versions.node}${Number(process.versions.node.split(".")[0]) >= 24 ? "" : " — https://nodejs.org"}`);
     const depsOk = INSTALLED || existsSync(join(ROOT, "node_modules/fflate"));
-    add("dependencies", depsOk, depsOk ? "installed" : "pnpm install");
-    add("adb", adbAvailable(), adbAvailable() ? "found" : "Android platform-tools: https://developer.android.com/tools/releases/platform-tools");
+    add(tr("dependencies"), depsOk, depsOk ? tr("installed") : tr("pnpm install"));
+    add(tr("adb"), adbAvailable(), adbAvailable() ? tr("found") : tr("Android platform-tools: https://developer.android.com/tools/releases/platform-tools"));
     add("ndk", !!findNdk(), findNdk() ?? ndkMissing());
-    add("gh", has("gh"), has("gh") ? "found" : "only for --pr, tg web without an NDK in a checkout: https://cli.github.com");
+    add(tr("gh"), has(tr("gh")), has(tr("gh")) ? tr("found") : tr("only for --pr, tg web without an NDK in a checkout: https://cli.github.com"));
     // the host tests: all of them natively on Linux with a C compiler, else in a container
     const native = nativeComplete(), rt = native ? null : containerRuntime();
-    add("tests", native || !!rt, native ? "Linux with a C compiler: tg dev test runs every test here"
+    add(tr("tests"), native || !!rt, native ? tr("Linux with a C compiler: tg dev test runs every test here")
       : rt ? `${rt}: tg dev test runs them in host/dev/Dockerfile's container`
       : `only for tg dev test: ${noRuntimeReason()} (until then, what needs Linux and a C compiler is skipped)`);
     if (process.platform === "win32") {
       const iface = DUML_PORTS[0].iface;
       const duml = windowsDrivers(device.usb.vid, device.usb.pid).find((d) => d.iface === iface);
-      if (duml) add("usb driver", /^winusb$/i.test(duml.service), /^winusb$/i.test(duml.service)
+      if (duml) add(tr("usb driver"), /^winusb$/i.test(duml.service), /^winusb$/i.test(duml.service)
         ? `DUML interface ${iface}: WinUSB`
         : `DUML interface ${iface}: ${duml.service || "none"}; tg adb and the browser need WinUSB (Zadig, see docs/dev.md)`);
     }
@@ -919,36 +920,36 @@ readingOptions(program.command("doctor").description("read-only check of this ma
       const { g, firmware: fwOf } = conn;
       try {
         add("goggles", true, g.via === "usb" ? "USB link" : "ADB control link");
-        const t = await g.link.status().then((r) => fromLink(r.tgdStatus!), (e: Error) => { add("control protocol", false, e.message); return null; });
+        const t = await g.link.status().then((r) => fromLink(r.tgdStatus!), (e: Error) => { add(tr("control protocol"), false, e.message); return null; });
         const s = t && (t.installed || t.index_error) ? t : t ? null : undefined;
         const fw = fwOf(t);
         add("firmware", fw.status === "supported", `${fw.version ?? "unknown"} (${fw.platform}, ${fw.status}${fw.latest ? `; latest ${fw.latest}` : ""})`);
-        add("selinux", true, installsEnforcing(fw) ? "enforcing (these goggles install and run the mods that way)" : "permissive");
-        if (t) add("/vendor read-only", t.vendor_ro === true, t.vendor_ro === null ? "?" : t.vendor_ro ? "ro" : "rw");
+        add(tr("selinux"), true, installsEnforcing(fw) ? tr("enforcing (these goggles install and run the mods that way)") : tr("permissive"));
+        if (t) add(tr("/vendor read-only"), t.vendor_ro === true, t.vendor_ro === null ? tr("?") : t.vendor_ro ? tr("ro") : tr("rw"));
         await g.link.diskUsage().then((mounts) => {
           const df = ["/vendor", "/data"].map((p) => mounts.find((m) => m.path === p)).filter((m) => !!m)
             .map((m) => `${m.device} ${m.totalKb} ${m.usedKb} ${m.availKb} ${m.totalKb ? Math.ceil(m.usedKb * 100 / m.totalKb) : 0}% ${m.path}`);
-          add("free space", true, df.join(" "));
-        }, (e: Error) => add("free space", false, e.message));
+          add(tr("free space"), true, df.join(tr(" ")));
+        }, (e: Error) => add(tr("free space"), false, e.message));
         if (s !== undefined) {
-          add("tinkerglass", true, s ? `${s.version}${s.ram ? " (RAM try)" : ""} ${isHealthy(s) ? "healthy" : s.session.running ? "starting" : "not running"}` : "not installed");
-          if (s) add("directories", !s.tree, s.tree ?? "all present, modes and labels as in the contract");
+          add(tr("tinkerglass"), true, s ? tr("{version}{value} {value2}", { version: s.version ?? "",  value: s.ram ? " (RAM try)" : "", value2: isHealthy(s) ? "healthy" : s.session.running ? "starting" : "not running" }) : tr("not installed"));
+          if (s) add(tr("directories"), !s.tree, s.tree ?? tr("all present, modes and labels as in the contract"));
         }
-        if (t) add("stock UI service", t.stock_ui === "running" || t.session.running, `init.svc.dji_glasses=${t.stock_ui || "?"}${t.session.running ? " (session running)" : ""}`);
+        if (t) add(tr("stock UI service"), t.stock_ui === "running" || t.session.running, tr("init.svc.dji_glasses={value}{value2}", { value: t.stock_ui || "?", value2: t.session.running ? " (session running)" : "" }));
         await detectOtherMods(g.device()).then((m) => {
           const unread = m.unreadable.length ? `; unreadable: ${m.unreadable.join(", ")}` : "";
           if (m.blocking.length > 0) {
             const detail = m.blocking.map((f) => `${f.mod}:${f.path}`).join(", ");
-            add("other mods", false, `blocking: ${detail}${unread}`);
+            add(tr("other mods"), false, tr("blocking: {detail}{unread}", { detail: detail, unread: unread }));
           } else if (m.warnings.length > 0) {
             const detail = m.warnings.map((f) => `${f.mod}:${f.path}`).join(", ");
-            add("other mods", true, `none blocking; warnings: ${detail}${unread}`);
+            add(tr("other mods"), true, tr("none blocking; warnings: {detail}{unread}", { detail: detail, unread: unread }));
           } else if (m.unreadable.length > 0) {
-            add("other mods", true, `none found (unreadable: ${m.unreadable.join(", ")})`);
+            add(tr("other mods"), true, tr("none found (unreadable: {join})", { join: m.unreadable.join(", ") }));
           } else {
-            add("other mods", true, "none found");
+            add(tr("other mods"), true, tr("none found"));
           }
-        }, (e: Error) => add("other mods", false, e.message));
+        }, (e: Error) => add(tr("other mods"), false, e.message));
       } finally {
         await g.link.close().catch(() => {});
       }
@@ -957,10 +958,10 @@ readingOptions(program.command("doctor").description("read-only check of this ma
     return 0;
   })));
 
-program.command("diagnostics").description("read-only scan over plain ADB: collects broad system info, directory listings, tinkerglass logs/state/configs, crash dumps, and /blackbox logs, and checks for other mods or leftover shims")
+program.command("diagnostics").description(tr("read-only scan over plain ADB: collects broad system info, directory listings, tinkerglass logs/state/configs, crash dumps, and /blackbox logs, and checks for other mods or leftover shims"))
   .addOption(serialOption())
-  .option("--out <file>", "output archive path (default: tinkerglass-diagnostics-<timestamp>.zip)")
-  .option("--full-blackbox", "include the entire /blackbox partition (all flight* and flight_record directories; several GB)")
+  .option("--out <file>", tr("output archive path (default: tinkerglass-diagnostics-<timestamp>.zip)"))
+  .option("--full-blackbox", tr("include the entire /blackbox partition (all flight* and flight_record directories; several GB)"))
   .action(act<{ serial?: string; out?: string; fullBlackbox?: boolean }>(async (r) => {
     const dev = await connectDevice(r.opts.serial);
     const outPath = r.opts.out ?? formatDiagnosticsFilename();
@@ -1011,20 +1012,20 @@ program.command("diagnostics").description("read-only scan over plain ADB: colle
     const kb = Math.round(res.archiveBytes / 1024);
     const lines = [
       `device:      ${d.platform ?? "unknown"} fw ${d.firmware ?? "unknown"} (${d.selinux})`,
-      `tinkerglass: ${tg.installed ? `${tg.layout}${tg.version ? ` ${tg.version}` : ""}` : "not installed"}; boot trigger: ${tg.bootTrigger}`,
-      `other mods:  ${om.blocking.length ? `${om.blocking.length} blocking` : "none blocking"}${om.warnings.length ? `, ${om.warnings.length} warning(s)` : ""}`,
+      tr("tinkerglass: {value}; boot trigger: {bootTrigger}", { value: tg.installed ? `${tg.layout}${tg.version ? ` ${tg.version}` : ""}` : "not installed", bootTrigger: tg.bootTrigger }),
+      tr("other mods:  {value}{value2}", { value: om.blocking.length ? `${om.blocking.length} blocking` : "none blocking", value2: om.warnings.length ? `, ${om.warnings.length} warning(s)` : "" }),
     ];
     for (const f of om.blocking) lines.push(`  BLOCKING [${f.mod}] ${f.path} (${f.kind}): ${f.detail}`);
     for (const f of om.warnings) lines.push(`  warning  [${f.mod}] ${f.path} (${f.kind}): ${f.detail}`);
-    if (tg.vendorPaths.length) lines.push("remove:      tg uninstall [--purge] removes tinkerglass (keep the archive: its state and crash records go too)");
+    if (tg.vendorPaths.length) lines.push(tr("remove:      tg uninstall [--purge] removes tinkerglass (keep the archive: its state and crash records go too)"));
     lines.push(`archive:     ${outPath} (${collected.length} files, ${kb} KB${skipped.length ? `, ${skipped.length} skipped` : ""})`);
-    lines.push("note:        archive may contain serial numbers, configs (including Wi-Fi passwords) and logs — share only privately with developers");
+    lines.push(tr("note:        archive may contain serial numbers, configs (including Wi-Fi passwords) and logs — share only privately with developers"));
     r.out(lines.join("\n"), { ok: true, file: outPath, bytes: res.archiveBytes, summary: res.summary });
     return 0;
   }));
 
-networkOptions(readingOptions(program.command("network").description("show or change the Network mod's hotspot or join settings; passwords show only with --show-psk. the More → tinkerglass → Mods → Network switch turns the link on and off; More → tinkerglass → Mods → Screen Cast streams over it while it is up (tg screencast --discover)")))
-  .option("--show-psk", "show the passwords")
+networkOptions(readingOptions(program.command("network").description(tr("show or change the Network mod's hotspot or join settings; passwords show only with --show-psk. the More → tinkerglass → Mods → Network switch turns the link on and off; More → tinkerglass → Mods → Screen Cast streams over it while it is up (tg screencast --discover)"))))
+  .option("--show-psk", tr("show the passwords"))
   .action(act<DeviceOpts & BundleOpts & NetworkFlags & { showPsk?: boolean }>(reading(async (c) => {
     const show = !!c.opts.showPsk;
     const r = await config(c, "network", toConfig(networkChanges(c.opts)));
@@ -1040,18 +1041,18 @@ interface ScreencastOpts extends DeviceOpts {
 
 const WATCH_OPTIONS = ["host", "discover", "discoveryPort", "source", "scale", "fps", "out", "stdout", "tcp"];
 
-deviceOptions(program.command("screencast").description("watch the goggles' H.264 liveview (drone video + OSD) or the drone's own picture (raw NV12) here (Screen Cast mod, over USB or the network)"))
-  .addOption(new Option("--host <host[:port]>", "connect to the goggles' bridge on the network").conflicts("discover"))
-  .addOption(new Option("--discover", "find the goggles' bridge on the network").conflicts("host"))
-  .option("--discovery-port <port>", "with --discover: the discovery port", int(1, 65535))
-  .addOption(new Option("--source <source>", "the liveview (H.264) or the drone's own picture (NV12; the default with --scale or --fps)").choices(["liveview", "drone"]))
-  .addOption(new Option("--scale <n>", "size divisor of the drone's picture").argParser(oneOf(device.limits.screencap_scales)))
-  .option("--fps <n>", `frame rate of the drone's picture, 1..${device.limits.screencast_fps_max}`, int(1, device.limits.screencast_fps_max))
-  .addOption(new Option("--out <file>", "write the stream to a file").conflicts(["stdout", "tcp"]))
-  .addOption(new Option("--stdout", "write the stream to stdout").conflicts(["out", "tcp"]))
-  .addOption(new Option("--tcp [port]", "serve the stream on a TCP port").argParser(int(1, 65535)).conflicts(["out", "stdout"]))
-  .addOption(new Option("--serve", "start the goggles' bridge on the Network link (needs it up; no USB fallback), then watch with --discover").conflicts(["stop", ...WATCH_OPTIONS]))
-  .addOption(new Option("--stop", "stop the running bridge").conflicts(["serve", ...WATCH_OPTIONS]))
+deviceOptions(program.command("screencast").description(tr("watch the goggles' H.264 liveview (drone video + OSD) or the drone's own picture (raw NV12) here (Screen Cast mod, over USB or the network)")))
+  .addOption(new Option("--host <host[:port]>", tr("connect to the goggles' bridge on the network")).conflicts("discover"))
+  .addOption(new Option("--discover", tr("find the goggles' bridge on the network")).conflicts("host"))
+  .option("--discovery-port <port>", tr("with --discover: the discovery port"), int(1, 65535))
+  .addOption(new Option("--source <source>", tr("the liveview (H.264) or the drone's own picture (NV12; the default with --scale or --fps)")).choices(["liveview", "drone"]))
+  .addOption(new Option("--scale <n>", tr("size divisor of the drone's picture")).argParser(oneOf(device.limits.screencap_scales)))
+  .option("--fps <n>", tr("frame rate of the drone's picture, 1..{screencast_fps_max}", { screencast_fps_max: device.limits.screencast_fps_max }), int(1, device.limits.screencast_fps_max))
+  .addOption(new Option("--out <file>", tr("write the stream to a file")).conflicts(["stdout", "tcp"]))
+  .addOption(new Option("--stdout", tr("write the stream to stdout")).conflicts(["out", "tcp"]))
+  .addOption(new Option("--tcp [port]", tr("serve the stream on a TCP port")).argParser(int(1, 65535)).conflicts(["out", "stdout"]))
+  .addOption(new Option("--serve", tr("start the goggles' bridge on the Network link (needs it up; no USB fallback), then watch with --discover")).conflicts(["stop", ...WATCH_OPTIONS]))
+  .addOption(new Option("--stop", tr("stop the running bridge")).conflicts(["serve", ...WATCH_OPTIONS]))
   .action(act<ScreencastOpts>(async (r) => {
     const { opts, out } = r;
     if (opts.serve || opts.stop) {
@@ -1061,7 +1062,7 @@ deviceOptions(program.command("screencast").description("watch the goggles' H.26
           out(line, { ok: true, serving: true });
         } else {
           const was = await stopServing(dev);
-          out(was ? "stopped the Screen Cast bridge" : "no Screen Cast bridge was running", { ok: true, stopped: was });
+          out(was ? tr("stopped the Screen Cast bridge") : tr("no Screen Cast bridge was running"), { ok: true, stopped: was });
         }
         return 0;
       });
@@ -1070,31 +1071,31 @@ deviceOptions(program.command("screencast").description("watch the goggles' H.26
     // the liveview unless a drone option (size, rate) asks for the drone's picture
     const source = opts.source ?? (scale !== undefined || fps !== undefined ? "drone" : "liveview");
     if (source === "liveview" && (scale !== undefined || fps !== undefined))
-      throw new Error("--source=liveview is H.264 at the size and rate the goggles encode it: no --scale or --fps");
+      throw new Error(tr("--source=liveview is H.264 at the size and rate the goggles encode it: no --scale or --fps"));
     const format = source === "drone" ? "nv12" : "h264";
     const { host, discover, discoveryPort } = opts;
-    if (discoveryPort !== undefined && !discover) throw new Error("--discovery-port=PORT goes with --discover");
+    if (discoveryPort !== undefined && !discover) throw new Error(tr("--discovery-port=PORT goes with --discover"));
     const networked = !!host || !!discover;
-    if (networked && r.command.getOptionValueSource("serial") === "cli") throw new Error("--serial selects a USB device; use it without --host or --discover");
-    if (networked && format === "nv12" && scale !== undefined && scale !== 4) throw new Error("NV12 over the network needs --scale=4");
+    if (networked && r.command.getOptionValueSource("serial") === "cli") throw new Error(tr("--serial selects a USB device; use it without --host or --discover"));
+    if (networked && format === "nv12" && scale !== undefined && scale !== 4) throw new Error(tr("NV12 over the network needs --scale=4"));
     const castScale = networked && format === "nv12" ? 4 : scale;
     const { tcp } = opts;
     const port = typeof tcp === "number" ? tcp : undefined;
     const file = opts.out;
     const sink = tcp !== undefined ? "tcp" : file ? "file" : opts.stdout ? "stdout" : "ffplay";
     // with --stdout the frames own stdout: say everything else on stderr
-    const log = sink === "stdout" ? (s: string) => void process.stderr.write(`${s}\n`) : progress(r);
+    const log = sink === "stdout" ? (s: string) => void process.stderr.write(tr("{s}\n", { s: s })) : progress(r);
     const why = await screencast({ want: { format, scale: castScale, fps }, sink, file, port, serial: opts.serial, host, discover, discoveryPort, log });
     if (sink === "stdout") log(`screen cast ended: ${why}`);
-    else out(`screen cast ended: ${why}`, { ok: true, ended: why });
+    else out(tr("screen cast ended: {why}", { why: why }), { ok: true, ended: why });
     return 0;
   }));
 
-program.command("adb").description("enable root ADB over USB (DUML)")
+program.command("adb").description(tr("enable root ADB over USB (DUML)"))
   .addOption(serialOption())
-  .option("--scan", "also try unknown cmd_ids (risky)")
-  .option("--yes", "go on with unsupported firmware")
-  .option("--accept-unknown-device", "go on although the device is not recognized as supported goggles")
+  .option("--scan", tr("also try unknown cmd_ids (risky)"))
+  .option("--yes", tr("go on with unsupported firmware"))
+  .option("--accept-unknown-device", tr("go on although the device is not recognized as supported goggles"))
   .action(act<{ serial?: string; scan?: boolean; yes?: boolean; acceptUnknownDevice?: boolean }>(async (r) => {
     const { opts, out } = r;
     const ser = opts.serial;
@@ -1102,7 +1103,7 @@ program.command("adb").description("enable root ADB over USB (DUML)")
     try {
       usbMod = (await import("usb")) as unknown as UsbModule;
     } catch {
-      throw new Error("the 'usb' package is not installed (pnpm install; it needs libusb on Linux)");
+      throw new Error(tr("the 'usb' package is not installed (pnpm install; it needs libusb on Linux)"));
     }
     const { enableAdb, UnknownDeviceError } = await import("../../core/src/usb.ts");
     const usb = new usbMod.WebUSB({ allowAllDevices: true });
@@ -1114,12 +1115,12 @@ program.command("adb").description("enable root ADB over USB (DUML)")
       allowScan: !!opts.scan,
       confirmFirmware: async (fw) => {
         if (fw.status === "supported") return true;
-        out(`firmware ${fw.version ?? "unknown"} is not supported${fw.latest ? ` (latest supported: ${fw.latest})` : ` on ${fw.platform}`}`);
+        out(tr("firmware {value} is not supported{value2}", { value: fw.version ?? "unknown", value2: fw.latest ? ` (latest supported: ${fw.latest})` : ` on ${fw.platform}` }));
         return !!opts.yes;
       },
       confirmUnknownDevice: async () => !!opts.acceptUnknownDevice,
     }).catch((e: unknown) => {
-      if (e instanceof UnknownDeviceError) throw new Error(`${e.message}. Check which device is connected; --accept-unknown-device goes on as if it were ${platformName(e.id.assumedPlatform)}`);
+      if (e instanceof UnknownDeviceError) throw new Error(tr("{message}. Check which device is connected; --accept-unknown-device goes on as if it were {value}", { message: e.message, value: platformName(e.id.assumedPlatform) }));
       throw e;
     });
     // wait until the goggles are back in ADB mode
@@ -1127,7 +1128,7 @@ program.command("adb").description("enable root ADB over USB (DUML)")
     for (let i = 0; i < 20 && !up; i++) {
       try { await connectDevice(ser, res.alreadyEnabled ? undefined : res.firmware.platform); up = true; } catch (e) { last = e as Error; await sleep(1000); }
     }
-    if (!up) throw new Error(`ADB did not come up${last ? `: ${last.message}` : " (adb devices)"}`);
+    if (!up) throw new Error(tr("ADB did not come up{value}", { value: last ? `: ${last.message}` : " (adb devices)" }));
     out(res.alreadyEnabled ? "ADB already enabled" : `ADB enabled; firmware ${res.firmware.version}`, { ok: true, ...res });
     return 0;
   }));
@@ -1144,7 +1145,7 @@ interface UsbModule {
 function unopenedReason(usbMod: UsbModule): string {
   const raw = usbMod.getDeviceList().find((x) => x.deviceDescriptor.idVendor === device.usb.vid);
   if (!raw) return "no DJI device on USB (check the cable and that the goggles are switched on)";
-  let err = "unknown error";
+  let err = tr("unknown error");
   try { raw.open(); raw.close(); } catch (e) { err = (e as Error).message; }
   const iface = DUML_PORTS[0].iface;
   return explainUnopenable(device.usb.vid, raw.deviceDescriptor.idProduct, iface, err);
@@ -1155,7 +1156,7 @@ async function withPrBundle(r: Run<DeviceOpts & BundleOpts>, run: () => Promise<
   const pr = String(r.opts.pr);
   const repo = ghRepo(r.opts.repo);
   const sha = execFileSync("gh", ["pr", "view", pr, ...repo, "--json", "headRefOid", "-q", ".headRefOid"]).toString().trim();
-  r.out(`PR #${pr} (${sha.slice(0, 8)}): downloading its CI bundle…`);
+  r.out(tr("PR #{pr} ({slice}): downloading its CI bundle…", { pr: pr, slice: sha.slice(0, 8) }));
   // goggles on the USB link only: the Goggles 3, which have one
   const platform = await connectDevice(r.opts.serial).then((d) => d.firmware.platform, () => targetPlatform());
   const zip = ciBundle(sha, repo, platform);

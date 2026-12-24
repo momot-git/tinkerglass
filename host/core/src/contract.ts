@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // The device contract (contract/*.json), typed for TypeScript.
 import device from "../../../contract/device.json" with { type: "json" };
 import firmware from "../../../contract/firmware.json" with { type: "json" };
@@ -61,7 +62,7 @@ export const KNOWN_PLATFORMS: readonly string[] = Object.keys(platforms);
 export function targetPlatform(): string {
   const env = typeof process !== "undefined" ? process.env?.TG_PLATFORM : undefined;
   const id = env || device.platform;
-  if (!platforms[id]) throw new Error(`unknown target platform ${JSON.stringify(id)}; known: ${KNOWN_PLATFORMS.join(", ")}`);
+  if (!platforms[id]) throw new Error(t("unknown target platform {stringify}; known: {join}", { stringify: JSON.stringify(id), join: KNOWN_PLATFORMS.join(", ") }));
   return id;
 }
 
@@ -119,7 +120,7 @@ export function firmwareInfo(version: string | null, platform: string = targetPl
     installLayout: p?.install === "vendor_flat" ? "vendor_flat" : "versioned",
     flat: p?.install_flat ?? null,
     bootStart: e?.boot_start === true,
-    bootStartNote: e ? e.boot_start_note : "untested firmware",
+    bootStartNote: e ? e.boot_start_note : t("untested firmware"),
   };
 }
 

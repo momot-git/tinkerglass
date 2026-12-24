@@ -5,10 +5,12 @@
   import { page } from "$app/state";
   import { app } from "#web/app.svelte.ts";
   import Icon from "#web/components/Icon.svelte";
+  import LanguageSwitch from "#web/components/LanguageSwitch.svelte";
   import UpdateNotice from "#web/components/UpdateNotice.svelte";
   import { connection } from "#web/connection.svelte.ts";
   import { firmwareWarning } from "#web/firmware.ts";
   import { COLORS, DARK } from "#web/pwa.ts";
+  import { i18n, t } from "#web/i18n.svelte.ts";
   import { DISCORD_URL, IS_DEV, PREVIEW_PR, PREVIEW_TITLE, PREVIEW_URL, REPO_URL, SITE_URL, SOURCE, VERSION } from "#web/site.ts";
   import { nextThemeMode, themeColorFor, themeLabel } from "#web/theme.ts";
   import { theme } from "#web/theme.svelte.ts";
@@ -36,6 +38,10 @@
   let explain = $state(typeof matchMedia === "undefined" || matchMedia("(min-width: 600px)").matches);
   const fwWarn = $derived(firmwareWarning(connection.fw, connection.connected));
   const here = (p: string) => page.url.pathname.endsWith(p) ? "page" : undefined;
+  const themeLabelText = $derived(t("Theme: {current} (switch to {next})", {
+    current: themeLabel(theme.mode),
+    next: themeLabel(nextThemeMode(theme.mode)),
+  }));
   // the app's state is in this bundle anyway (UpdateNotice); the header shows whether the mods run
   const running = $derived(connection.connected && app.running && !app.lost);
 </script>
@@ -57,19 +63,19 @@
       <div class="wrap">
         <div class="pv-top"><Icon name="alert" size={18} /><span class="pv-head">
           {#if IS_DEV}
-            <strong>Development build: latest main branch, not a release.</strong>
+            <strong>{t("Development build: latest main branch, not a release.")}</strong>
           {:else}
-            <strong>Unchecked code: a preview of
-              {#if PREVIEW_URL}<a href={PREVIEW_URL} target="_blank" rel="noopener">pull request #{PREVIEW_PR}</a>{:else}a pull request{PREVIEW_PR ? ` (#${PREVIEW_PR})` : ""}{/if}.</strong>
+            <strong>{t("Unchecked code: a preview of")}
+              {#if PREVIEW_URL}<a href={PREVIEW_URL} target="_blank" rel="noopener">{t("pull request #{number}", { number: PREVIEW_PR ?? "" })}</a>{:else}{t("a pull request")}{PREVIEW_PR ? ` (#${PREVIEW_PR})` : ""}{/if}.</strong>
             {#if PREVIEW_TITLE}<span class="pv-title" title={PREVIEW_TITLE}>{PREVIEW_TITLE}</span>{/if}
           {/if}
         </span></div>
         {#if IS_DEV}
-          <span class="pv-body">This build may be unstable; use <a href={SITE_URL}>tinkerglass.org</a> for normal use. "Try" runs it until the goggles restart.</span>
+          <span class="pv-body">{t("This build may be unstable; use")} <a href={SITE_URL}>tinkerglass.org</a>{t("for normal use. \"Try\" runs it until the goggles restart.")}</span>
           <!-- Temporary notice during the mod marketplace rollout; remove once settled. -->
-          <span class="pv-body pv-note"><strong>Temporary notice:</strong> Expect occasional issues and breakage here while the mod marketplace is being rolled out. The current state is already on <a href={SITE_URL}>tinkerglass.org</a>, so please use that instead.</span>
+          <span class="pv-body pv-note"><strong>{t("Temporary notice:")}</strong> {t("Expect occasional issues and breakage here while the mod marketplace is being rolled out. The current state is already on")} <a href={SITE_URL}>tinkerglass.org</a>{t(", so please use that instead.")}</span>
         {:else}
-          <span class="pv-body">Nobody has reviewed it yet. Use it only if you trust the change. "Try" runs it until the goggles restart.</span>
+          <span class="pv-body">{t("Nobody has reviewed it yet. Use it only if you trust the change. \"Try\" runs it until the goggles restart.")}</span>
         {/if}
       </div>
     </div>
@@ -77,7 +83,7 @@
   {#if fwWarn}
     <div class="fw" role="alert" data-testid="fw-warning">
       <details class="wrap fw-in" bind:open={explain}>
-        <summary><Icon name="alert" size={24} /><strong>{fwWarn.title}: mods may not work</strong><span class="why">Why?</span></summary>
+        <summary><Icon name="alert" size={24} /><strong>{t("{title}: mods may not work", { title: fwWarn.title })}</strong><span class="why">{t("Why?")}</span></summary>
         <span>{fwWarn.body}</span>
       </details>
     </div>
@@ -95,18 +101,19 @@
          while you are in it, and a green dot on its corner says the mods run (the dot is out of
          the layout flow, so the header never changes size or moves) -->
     <a class="app" href={resolve("/app")} aria-current={here("/app/") || here("/app/install/")}>
-      <Icon name={connection.connected ? "monitor" : "plug"} size={18} /> App
-      {#if running}<span class="dot live" title="The mods are running"></span><span class="sr">(the mods are running)</span>{/if}
+      <Icon name={connection.connected ? "monitor" : "plug"} size={18} /> {t("App")}
+      {#if running}<span class="dot live" title={t("The mods are running")}></span><span class="sr">{t("(the mods are running)")}</span>{/if}
     </a>
     <nav class="row">
-      <a href={resolve("/mods")} aria-current={here("/mods/")}>Mods</a>
-      <a class="hide-xs" href={resolve("/about")} aria-current={here("/about/")}>About</a>
+      <a href={resolve("/mods")} aria-current={here("/mods/")}>{t("Mods")}</a>
+      <a class="hide-xs" href={resolve("/about")} aria-current={here("/about/")}>{t("About")}</a>
+      <LanguageSwitch />
       <button
         type="button"
         class="theme-btn ghost"
         onclick={() => theme.cycle()}
-        aria-label={`Theme: ${themeLabel(theme.mode)} (switch to ${themeLabel(nextThemeMode(theme.mode))})`}
-        title={`Theme: ${themeLabel(theme.mode)} (switch to ${themeLabel(nextThemeMode(theme.mode))})`}
+        aria-label={themeLabelText}
+        title={themeLabelText}
       >
         <Icon name={theme.mode === "light" ? "sun" : theme.mode === "dark" ? "moon" : "contrast"} size={18} />
       </button>
@@ -114,7 +121,7 @@
   </div>
 </header>
 
-<main>{@render children()}</main>
+<main>{#key i18n.locale}{@render children()}{/key}</main>
 
 <footer>
   <div class="wrap foot">
@@ -122,33 +129,32 @@
       <div class="col">
         <h3>tinkerglass</h3>
         <ul>
-          <li><a href={resolve("/app")}>App</a></li>
-          <li><a href={resolve("/mods")}>Mods</a></li>
-          <li><a href={resolve("/about")}>About, credits and licenses</a></li>
+          <li><a href={resolve("/app")}>{t("App")}</a></li>
+          <li><a href={resolve("/mods")}>{t("Mods")}</a></li>
+          <li><a href={resolve("/about")}>{t("About, credits and licenses")}</a></li>
         </ul>
       </div>
       <div class="col">
-        <h3>Source</h3>
+        <h3>{t("Source")}</h3>
         <ul>
-          <li><a href={REPO_URL}>tinkerglass <span class="muted">· Mods, App, CLI</span></a></li>
-          <li><a href="https://github.com/tinkerglass-org/eyepiece-pc">eyepiece-pc <span class="muted">· The PC side of PC Display</span></a></li>
-          <li><a href="https://codeberg.org/tinkerglass">Codeberg <span class="muted">· Mirror</span></a></li>
+          <li><a href={REPO_URL}>tinkerglass <span class="muted">· {t("Mods, App, CLI")}</span></a></li>
+          <li><a href="https://github.com/tinkerglass-org/eyepiece-pc">eyepiece-pc <span class="muted">· {t("The PC side of PC Display")}</span></a></li>
+          <li><a href="https://codeberg.org/tinkerglass">Codeberg <span class="muted">· {t("Mirror")}</span></a></li>
         </ul>
       </div>
       <div class="col">
-        <h3>Community</h3>
+        <h3>{t("Community")}</h3>
         <ul>
-          <li><a class="ext" href={DISCORD_URL}><Icon name="discord" size={16} /> Discord <span class="muted">· Chat and help</span></a></li>
-          <li><a class="ext" href="{REPO_URL}/issues"><Icon name="github" size={16} /> Issues <span class="muted">· Report a problem</span></a></li>
+          <li><a class="ext" href={DISCORD_URL}><Icon name="discord" size={16} /> Discord <span class="muted">· {t("Chat and help")}</span></a></li>
+          <li><a class="ext" href="{REPO_URL}/issues"><Icon name="github" size={16} /> {t("Issues")} <span class="muted">· {t("Report a problem")}</span></a></li>
         </ul>
       </div>
     </div>
     <!-- toolya's attribution must stay in the footer (its AGPL section 7(b) term, see NOTICE) -->
     <p class="fine muted">
       <span>
-        tinkerglass {VERSION} is <a class="plain" href="{REPO_URL}/blob/main/LICENSE">free software</a>, based on
-        toolya - <a class="plain" href="https://toolya.dev">https://toolya.dev</a> and <a class="plain" href="https://github.com/grom-labs/natartos">natartos</a>,
-        not affiliated with, authorized, or endorsed by DJI. No tracking.
+        {t("tinkerglass {version} is", { version: VERSION })} <a class="plain" href="{REPO_URL}/blob/main/LICENSE">{t("free software")}</a>{t(", based on toolya -")}
+        <a class="plain" href="https://toolya.dev">https://toolya.dev</a> {t("and")} <a class="plain" href="https://github.com/grom-labs/natartos">natartos</a>{t(", not affiliated with, authorized, or endorsed by DJI. No tracking.")}
       </span>
     </p>
   </div>

@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n.ts";
 // Read-only diagnostics collector: streams broad system info, recursive directory listings,
 // tinkerglass logs/state/configs/metadata, other-mod & Android crash artifacts, and /blackbox
 // (all of /blackbox/system/, /blackbox/camera/, /blackbox/info/, and latest flight diagnostics
@@ -106,7 +107,7 @@ const ARCHIVE_RESERVE_BYTES = 4 * MIB;
 const ZIP32_MAX_ENTRIES = 0xffff - 100;
 /** A ZIP directory record without its file name. */
 const ZIP_DIR_RECORD_BYTES = 46;
-const BUDGET_REACHED = "archive size budget reached";
+const budgetReached = () => tr("archive size budget reached");
 const STAT_CMD_MAX_BYTES = 4096;
 const FALLBACK_CHUNK_BYTES = 256 * KIB;
 const DMESG_MAX = 1 * MIB;
@@ -266,7 +267,7 @@ async function probeFile(dev: Device, devicePath: string, skipIfLargerThan?: num
     return { kind: "missing" };
   }
   if (status === "UNREADABLE") {
-    return { kind: "unreadable", reason: "permission denied" };
+    return { kind: "unreadable", reason: tr("permission denied") };
   }
   const parsed = Number.parseInt(status, 10);
   const size = Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
@@ -421,8 +422,8 @@ export async function collectDiagnostics(
     if (compressedBytes + chunk.length > hardLimit) {
       zipError ??= new Error(
         opts.sink
-          ? "diagnostics archive exceeds the 4 GiB ZIP32 limit"
-          : `in-memory diagnostics archive exceeded ${maxCompressedBytes} byte compressed limit`,
+          ? tr("diagnostics archive exceeds the 4 GiB ZIP32 limit")
+          : tr("in-memory diagnostics archive exceeded {value} byte compressed limit", { value: maxCompressedBytes }),
       );
       return;
     }
@@ -465,7 +466,7 @@ export async function collectDiagnostics(
   ): Promise<boolean> => {
     if (addedPaths.has(archivePath)) return false;
     if (compressedBytes >= budget || addedPaths.size >= ZIP32_MAX_ENTRIES) {
-      skipped.push({ path: devicePath, reason: BUDGET_REACHED });
+      skipped.push({ path: devicePath, reason: budgetReached() });
       return false;
     }
     const probe = await probeFile(dev, devicePath, o?.skipIfLargerThan);
@@ -479,7 +480,7 @@ export async function collectDiagnostics(
       probe.size !== null &&
       compressedBytes + probe.size > budget
     ) {
-      skipped.push({ path: devicePath, reason: BUDGET_REACHED });
+      skipped.push({ path: devicePath, reason: budgetReached() });
       return false;
     }
 
@@ -492,7 +493,7 @@ export async function collectDiagnostics(
 
     const pushChunk = async (chunk: Uint8Array) => {
       if (chunk.length === 0) return;
-      if (fileBytes + chunk.length > ZIP32_MAX_BYTES) throw new Error(BUDGET_REACHED);
+      if (fileBytes + chunk.length > ZIP32_MAX_BYTES) throw new Error(budgetReached());
       if (!added) {
         addEntry(entry);
         added = true;
@@ -509,7 +510,7 @@ export async function collectDiagnostics(
           captureOk = false;
         }
       }
-      if (compressedBytes >= budget) throw new Error(BUDGET_REACHED);
+      if (compressedBytes >= budget) throw new Error(budgetReached());
     };
 
     let truncated = false;
@@ -557,7 +558,7 @@ export async function collectDiagnostics(
   };
 
   // 1. System info (broad & unfiltered)
-  report({ step: "system", detail: "Collecting system properties and runtime info" });
+  report({ step: "system", detail: tr("Collecting system properties and runtime info") });
   const sysRes = await dev.sh([
     'R="${TG_ROOT:-}"',
     mark("PROD_DEVICE"),
@@ -652,7 +653,7 @@ export async function collectDiagnostics(
   };
 
   if (nonEmpty(sys.GETPROP)) await putText("system/props.txt", "getprop", (sys.GETPROP ?? "").trim() + "\n");
-  else skipped.push({ path: "getprop", reason: "no readable properties" });
+  else skipped.push({ path: "getprop", reason: tr("no readable properties") });
 
   const psText = sys.PS ?? "";
   for (const [key, archivePath, devicePath] of [
@@ -671,12 +672,12 @@ export async function collectDiagnostics(
     if (nonEmpty(sys[key])) await putText(archivePath, devicePath, (sys[key] ?? "").trim() + "\n");
   }
   if (nonEmpty(sys.DMESG)) await putText("system/dmesg.txt", "dmesg", sys.DMESG ?? "");
-  else skipped.push({ path: "dmesg", reason: "empty or permission denied" });
+  else skipped.push({ path: "dmesg", reason: tr("empty or permission denied") });
   if (nonEmpty(sys.LOGCAT)) await putText("system/logcat.txt", "logcat", sys.LOGCAT ?? "");
-  else skipped.push({ path: "logcat", reason: "empty or permission denied" });
+  else skipped.push({ path: "logcat", reason: tr("empty or permission denied") });
 
   // 2. Check tinkerglass & other mods early
-  report({ step: "mods", detail: "Checking tinkerglass and other mods" });
+  report({ step: "mods", detail: tr("Checking tinkerglass and other mods") });
   const otherMods = await detectOtherMods(dev);
 
   const tgRes = await dev.sh([
@@ -734,7 +735,7 @@ export async function collectDiagnostics(
         : "none";
 
   // 3. Broad recursive directory listings
-  report({ step: "listings", detail: "Reading directory listings" });
+  report({ step: "listings", detail: tr("Reading directory listings") });
   const vendorLs = await dev.sh(
     'R="${TG_ROOT:-}"; if [ -e "${R}/vendor" ]; then find "${R}/vendor" -maxdepth 4 -ls 2>&1 || ls -laR "${R}/vendor" 2>&1; else echo "(absent)"; fi',
   );
@@ -778,7 +779,7 @@ export async function collectDiagnostics(
     'find "${R}"/config/usb_gadget -maxdepth 5 -type l -exec ls -l {} + 2>/dev/null || true',
   ].join("\n"))).out);
   for (const [key, archivePath, devicePath] of [
-    ["SHA256", "tinkerglass/sha256.txt", "installed tinkerglass files"],
+    ["SHA256", "tinkerglass/sha256.txt", tr("installed tinkerglass files")],
     ["MAPS", "system/dji_glasses-maps.txt", "/proc/<dji_glasses>/maps"],
     ["USB", "system/usb.txt", "/config/usb_gadget"],
   ] as const) {
@@ -809,7 +810,7 @@ export async function collectDiagnostics(
   for (const p of updateLogs) await addFile(p, `system/cache-recovery/${stripPrefix(p, "/cache/recovery/")}`);
 
   // 5. All tinkerglass files (logs, state, config, run, metadata, legacy)
-  report({ step: "tinkerglass", detail: "Collecting tinkerglass logs, state, and configs" });
+  report({ step: "tinkerglass", detail: tr("Collecting tinkerglass logs, state, and configs") });
   for (const group of [
     { dir: device.paths.log, prefix: `${device.paths.log}/`, arch: "tinkerglass/log", captureText: false },
     { dir: device.paths.state, prefix: `${device.paths.state}/`, arch: "tinkerglass/state", captureText: true },
@@ -893,7 +894,7 @@ export async function collectDiagnostics(
   };
 
   // 6. Other-mod & Android crash artifacts
-  report({ step: "other-mods", detail: "Collecting other-mod and Android crash artifacts" });
+  report({ step: "other-mods", detail: tr("Collecting other-mod and Android crash artifacts") });
   const initFiles = await discoverFiles(
     dev,
     'if [ -d "${R}/vendor/etc/init" ]; then find "${R}/vendor/etc/init" -maxdepth 2 -type f 2>/dev/null; fi',
@@ -950,7 +951,7 @@ export async function collectDiagnostics(
 
   // 7. /blackbox collection
   if (fullBlackbox) {
-    report({ step: "blackbox", detail: "Listing entire /blackbox partition" });
+    report({ step: "blackbox", detail: tr("Listing entire /blackbox partition") });
     const allBb = await discoverFiles(
       dev,
       'if [ -d "${R}/blackbox" ]; then find "${R}/blackbox" -type f 2>/dev/null; fi',
@@ -1007,7 +1008,7 @@ export async function collectDiagnostics(
   }
 
   // 8. Finalize summary.json and close streaming ZIP
-  report({ step: "zip", detail: "Finalizing diagnostics archive" });
+  report({ step: "zip", detail: tr("Finalizing diagnostics archive") });
   const summary: DiagnosticsSummary = {
     diagnostics: 1,
     created: now.toISOString(),

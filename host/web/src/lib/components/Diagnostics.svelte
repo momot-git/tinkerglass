@@ -3,6 +3,7 @@
   // tinkerglass and other mods or leftover shims over plain ADB.
   import { resolve } from "$app/paths";
   import { app } from "#web/app.svelte.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import { diagnostics } from "#web/diagnostics.svelte.ts";
   import Icon from "./Icon.svelte";
   import Message from "./Message.svelte";
@@ -38,68 +39,66 @@
     <div class="head">
       <span class="badge"><Icon name="shield" size={28} /></span>
       <div class="stack tight">
-        <span class="eyebrow">Troubleshooting</span>
-        <h2>Diagnostics</h2>
+        <span class="eyebrow">{t("Troubleshooting")}</span>
+        <h2>{t("Diagnostics")}</h2>
       </div>
     </div>
 
     <div class="note info" role="status">
       <Icon name="info" />
-      <strong>The scan is read-only — nothing on the goggles is changed.</strong>
-      <span>Collects system info, directory listings, tinkerglass files, crash dumps, and <code>/blackbox</code> logs
-        over plain ADB, and checks for other mods or shims. Works even if normal connect fails or SELinux stays enforcing.</span>
+      <strong>{t("The scan is read-only — nothing on the goggles is changed.")}</strong>
+      <span>{t("Collects system info, directory listings, tinkerglass files, crash dumps, and")} <code>/blackbox</code> {t("logs over plain ADB, and checks for other mods or shims. Works even if normal connect fails or SELinux stays enforcing.")}</span>
     </div>
 
     <div class="note warn" role="alert">
       <Icon name="alert" />
-      <strong>Private diagnostics — share only with trusted developers.</strong>
-      <span>Saves broad device data so a second dump isn't needed: serial numbers, full system properties, mod configs
-        (including Wi-Fi passwords), and system/camera/radio logs. Do not post publicly.</span>
+      <strong>{t("Private diagnostics — share only with trusted developers.")}</strong>
+      <span>{t("Saves broad device data so a second dump isn't needed: serial numbers, full system properties, mod configs (including Wi-Fi passwords), and system/camera/radio logs. Do not post publicly.")}</span>
     </div>
 
     <div class="stack tight">
       <label class="check small">
         <input type="checkbox" bind:checked={diagnostics.fullBlackbox} disabled={diagnostics.running || diagnostics.needClick} />
-        Include full <code>/blackbox</code> partition (all <code>flight*</code> and <code>flight_record</code> folders — several GB, takes several minutes)
+        {t("Include full")} <code>/blackbox</code> {t("partition (all")} <code>flight*</code> {t("and")} <code>flight_record</code> {t("folders — several GB, takes several minutes)")}
       </label>
       {#if diagnostics.supportsFilePicker}
-        <p class="small muted">You choose where to save the ZIP first, then the scan writes straight to it.</p>
+        <p class="small muted">{t("You choose where to save the ZIP first, then the scan writes straight to it.")}</p>
       {:else}
-        <p class="small muted">This browser can't save straight to a file, so the ZIP is limited to 256 MiB and the largest files may be cut short. For everything, use Chrome or Edge on a computer, or <code>tg diagnostics{diagnostics.fullBlackbox ? " --full-blackbox" : ""}</code>.</p>
+        <p class="small muted">{t("This browser can't save straight to a file, so the ZIP is limited to 256 MiB and the largest files may be cut short. For everything, use Chrome or Edge on a computer, or")} <code>tg diagnostics{diagnostics.fullBlackbox ? " --full-blackbox" : ""}</code>{t(".")}</p>
       {/if}
     </div>
 
     <div class="row actions">
       {#if diagnostics.needClick}
         <button class="primary big" onclick={diagnostics.pickDevice} disabled={diagnostics.running || !!app.busy}>
-          <Icon name="plug" /> Choose the goggles
+          <Icon name="plug" /> {t("Choose the goggles")}
         </button>
       {:else}
         <button class="primary big" onclick={diagnostics.run} disabled={diagnostics.running || !!app.busy}>
           <Icon name={diagnostics.running ? "refresh" : "download"} />
           {diagnostics.running
-            ? "Scanning…"
+            ? t("Scanning…")
             : connected
-              ? "Run scan"
-              : "Connect & run scan"}
+              ? t("Run scan")
+              : t("Connect & run scan")}
         </button>
       {/if}
-      <a class="small" href={resolve("/app")}>Back to app</a>
+      <a class="small" href={resolve("/app")}>{t("Back to app")}</a>
     </div>
 
     {#if diagnostics.running}
       <p class="small muted progress-line" aria-live="polite">
         {#if diagnostics.stage === "usb"}
-          Enabling ADB over USB…
+          {t("Enabling ADB over USB…")}
         {:else if diagnostics.stage === "waiting"}
-          Waiting for the goggles to reconnect in ADB mode…
+          {t("Waiting for the goggles to reconnect in ADB mode…")}
         {:else}
-          {diagnostics.progress?.detail ?? "Scanning…"}
+          {diagnostics.progress?.detail ?? t("Scanning…")}
           {#if diagnostics.progress?.total}
             ({(diagnostics.progress.done ?? 0) + 1}/{diagnostics.progress.total})
           {/if}
           {#if diagnostics.progress?.collectedBytes}
-            · {fmtBytes(diagnostics.progress.collectedBytes)} read ({fmtBytes(diagnostics.progress.archiveBytes ?? 0)} zipped)
+            · {t("{read} read ({zipped} zipped)", { read: fmtBytes(diagnostics.progress.collectedBytes), zipped: fmtBytes(diagnostics.progress.archiveBytes ?? 0) })}
           {/if}
         {/if}
       </p>
@@ -112,7 +111,7 @@
     {#if diagnostics.error}
       <div class="note bad" role="alert">
         <Icon name="alert" />
-        <strong>The scan failed</strong>
+        <strong>{t("The scan failed")}</strong>
         <Message text={diagnostics.error} />
       </div>
     {/if}
@@ -122,8 +121,8 @@
     {#if summary.otherMods.blocking.length > 0}
       <div class="note bad" role="alert">
         <Icon name="alert" />
-        <strong>Other mods or leftover shims detected ({summary.otherMods.blocking.length})</strong>
-        <span>Remove these using the uninstaller of the tool you originally used before installing tinkerglass. Installing is refused while any of these are present.</span>
+        <strong>{t("Other mods or leftover shims detected ({count})", { count: summary.otherMods.blocking.length })}</strong>
+        <span>{t("Remove these using the uninstaller of the tool you originally used before installing tinkerglass. Installing is refused while any of these are present.")}</span>
         <ul class="findings small">
           {#each summary.otherMods.blocking as f (`${f.mod}:${f.path}:${f.kind}`)}
             <li>
@@ -137,7 +136,7 @@
     {:else if summary.otherMods.warnings.length > 0}
       <div class="note warn" role="status">
         <Icon name="alert" />
-        <strong>No blocking mods found, {summary.otherMods.warnings.length} warning(s)</strong>
+        <strong>{t("No blocking mods found, {count} warning(s)", { count: summary.otherMods.warnings.length })}</strong>
         <ul class="findings small">
           {#each summary.otherMods.warnings as f (`${f.mod}:${f.path}:${f.kind}`)}
             <li>
@@ -151,99 +150,98 @@
     {:else}
       <div class="note ok" role="status">
         <Icon name="check" />
-        <strong>No other mods or leftover shims detected</strong>
-        <span>None of the checked directories, boot properties, triggers, or shims showed another mod.</span>
+        <strong>{t("No other mods or leftover shims detected")}</strong>
+        <span>{t("None of the checked directories, boot properties, triggers, or shims showed another mod.")}</span>
       </div>
     {/if}
 
     <div class="card">
       <div class="row between">
         <div class="stack tight">
-          <strong>Diagnostics archive ready</strong>
-          <span class="small muted mono">{diagnostics.savedFileName ?? res.filename} · {summary.collected.length} file(s) · {fmtBytes(res.archiveBytes)}</span>
+          <strong>{t("Diagnostics archive ready")}</strong>
+          <span class="small muted mono">{diagnostics.savedFileName ?? res.filename} · {t("{count} file(s)", { count: summary.collected.length })} · {fmtBytes(res.archiveBytes)}</span>
         </div>
         <div class="row">
           {#if diagnostics.savedFileName}
-            <span class="small muted">Saved to <code>{diagnostics.savedFileName}</code></span>
+            <span class="small muted">{t("Saved to")} <code>{diagnostics.savedFileName}</code></span>
           {:else if res.zip}
             <button class="primary" onclick={() => diagnostics.download()}>
-              <Icon name="download" size={18} /> Download diagnostics archive
+              <Icon name="download" size={18} /> {t("Download diagnostics archive")}
             </button>
           {/if}
-          <button onclick={copy}>{copied ? "Copied" : "Copy summary JSON"}</button>
+          <button onclick={copy}>{copied ? t("Copied") : t("Copy summary JSON")}</button>
         </div>
       </div>
     </div>
 
     <div class="grid-2">
       <div class="card">
-        <h3>Device info</h3>
+        <h3>{t("Device info")}</h3>
         <dl class="kv small">
-          <dt>Platform</dt><dd>{summary.device.platform ?? "unknown"}</dd>
-          <dt>Firmware</dt><dd>{summary.device.firmware ?? "unknown"}{summary.device.firmwareStatus ? ` (${summary.device.firmwareStatus})` : ""}</dd>
-          <dt>Build</dt><dd class="mono">{summary.device.buildVersion ?? "—"}</dd>
-          <dt>Incremental</dt><dd class="mono">{summary.device.incremental ?? "—"}</dd>
-          <dt>Active slot</dt><dd class="mono">{summary.device.slotSuffix ?? "—"}</dd>
+          <dt>{t("Platform")}</dt><dd>{summary.device.platform ?? t("unknown")}</dd>
+          <dt>{t("Firmware")}</dt><dd>{summary.device.firmware ?? t("unknown")}{summary.device.firmwareStatus ? ` (${summary.device.firmwareStatus})` : ""}</dd>
+          <dt>{t("Build")}</dt><dd class="mono">{summary.device.buildVersion ?? "—"}</dd>
+          <dt>{t("Incremental")}</dt><dd class="mono">{summary.device.incremental ?? "—"}</dd>
+          <dt>{t("Active slot")}</dt><dd class="mono">{summary.device.slotSuffix ?? "—"}</dd>
           <dt>SELinux</dt><dd>{summary.device.selinux}</dd>
-          <dt>Kernel</dt><dd class="mono">{summary.device.uname ?? "—"}</dd>
+          <dt>{t("Kernel")}</dt><dd class="mono">{summary.device.uname ?? "—"}</dd>
         </dl>
       </div>
 
       <div class="card">
-        <h3>Tinkerglass files</h3>
+        <h3>{t("Tinkerglass files")}</h3>
         <dl class="kv small">
-          <dt>Installed</dt><dd>{summary.tinkerglass.installed ? "yes" : "no"}</dd>
-          <dt>Layout</dt><dd>{summary.tinkerglass.layout}</dd>
-          <dt>Version</dt><dd class="mono">{summary.tinkerglass.version ?? "—"}</dd>
-          <dt>Boot start</dt><dd>{summary.tinkerglass.disabled ? "disabled (kill switch)" : summary.tinkerglass.armed ? "armed" : "off"}</dd>
-          <dt>Boot trigger</dt><dd>{summary.tinkerglass.bootTrigger}</dd>
-          <dt>Attempts</dt><dd class="mono">{summary.tinkerglass.attempts ?? "—"}</dd>
-          <dt>Last boot</dt><dd class="mono">{summary.tinkerglass.lastBoot ?? "—"}</dd>
-          <dt>Last crash</dt><dd class="mono">{summary.tinkerglass.lastCrash ?? "—"}</dd>
+          <dt>{t("Installed")}</dt><dd>{summary.tinkerglass.installed ? t("yes") : t("no")}</dd>
+          <dt>{t("Layout")}</dt><dd>{summary.tinkerglass.layout}</dd>
+          <dt>{t("Version")}</dt><dd class="mono">{summary.tinkerglass.version ?? "—"}</dd>
+          <dt>{t("Boot start")}</dt><dd>{summary.tinkerglass.disabled ? t("disabled (kill switch)") : summary.tinkerglass.armed ? t("armed") : t("off")}</dd>
+          <dt>{t("Boot trigger")}</dt><dd>{summary.tinkerglass.bootTrigger}</dd>
+          <dt>{t("Attempts")}</dt><dd class="mono">{summary.tinkerglass.attempts ?? "—"}</dd>
+          <dt>{t("Last boot")}</dt><dd class="mono">{summary.tinkerglass.lastBoot ?? "—"}</dd>
+          <dt>{t("Last crash")}</dt><dd class="mono">{summary.tinkerglass.lastCrash ?? "—"}</dd>
         </dl>
         {#if summary.tinkerglass.vendorPaths.length}
-          <p class="small muted">Vendor: <code>{summary.tinkerglass.vendorPaths.join(", ")}</code></p>
+          <p class="small muted">{t("Vendor:")} <code>{summary.tinkerglass.vendorPaths.join(", ")}</code></p>
         {/if}
         {#if summary.tinkerglass.dataPaths.length}
-          <p class="small muted">Data: <code>{summary.tinkerglass.dataPaths.join(", ")}</code></p>
+          <p class="small muted">{t("Data:")} <code>{summary.tinkerglass.dataPaths.join(", ")}</code></p>
         {/if}
       </div>
     </div>
 
     {#if summary.tinkerglass.vendorPaths.length}
       <div class="card danger-zone">
-        <h3>Remove tinkerglass</h3>
+        <h3>{t("Remove tinkerglass")}</h3>
         {#if app.busy}
-          <p class="small" role="status"><strong>{app.busy}…</strong> Do not unplug the goggles or switch them off until this ends.</p>
+          <p class="small" role="status"><strong>{app.busy}…</strong> {t("Do not unplug the goggles or switch them off until this ends.")}</p>
         {:else if diagnostics.removed}
-          <p class="small" role="status">The uninstall finished. The results on this page are from before it: run the scan again to see whether anything is left.</p>
+          <p class="small" role="status">{t("The uninstall finished. The results on this page are from before it: run the scan again to see whether anything is left.")}</p>
         {:else}
-          <p class="muted small">Uninstalls tinkerglass, also one that no longer starts. Only its own files go; other mods need their own uninstaller.
-            Save the archive first: the uninstall deletes tinkerglass' state and crash records.</p>
+          <p class="muted small">{t("Uninstalls tinkerglass, also one that no longer starts. Only its own files go; other mods need their own uninstaller. Save the archive first: the uninstall deletes tinkerglass' state and crash records.")}</p>
           {#if !confirmRemove}
-            <div><button class="danger" onclick={() => (confirmRemove = true)} disabled={diagnostics.running}><Icon name="trash" size={18} /> Uninstall…</button></div>
+            <div><button class="danger" onclick={() => (confirmRemove = true)} disabled={diagnostics.running}><Icon name="trash" size={18} /> {t("Uninstall…")}</button></div>
           {:else}
             <div class="row">
-              <button class="danger" onclick={() => remove(false)} disabled={diagnostics.running}>Uninstall, keep settings</button>
-              <button class="danger" onclick={() => remove(true)} disabled={diagnostics.running}>Uninstall and remove settings</button>
-              <button class="ghost" onclick={() => (confirmRemove = false)}>Cancel</button>
+              <button class="danger" onclick={() => remove(false)} disabled={diagnostics.running}>{t("Uninstall, keep settings")}</button>
+              <button class="danger" onclick={() => remove(true)} disabled={diagnostics.running}>{t("Uninstall and remove settings")}</button>
+              <button class="ghost" onclick={() => (confirmRemove = false)}>{t("Cancel")}</button>
             </div>
           {/if}
         {/if}
         {#if diagnostics.removeFailed && app.claimError !== null}<UsbClaimNote />{/if}
-        {#if diagnostics.removeFailed && app.error}<div class="note bad" role="alert"><Icon name="alert" /><strong>Uninstall failed</strong><Message text={app.error} /></div>{/if}
+        {#if diagnostics.removeFailed && app.error}<div class="note bad" role="alert"><Icon name="alert" /><strong>{t("Uninstall failed")}</strong><Message text={app.error} /></div>{/if}
       </div>
     {/if}
 
     <div class="card details-card">
       <details>
-        <summary>Collected files ({summary.collected.length})</summary>
+        <summary>{t("Collected files ({count})", { count: summary.collected.length })}</summary>
         <ul class="file-list small mono">
           {#each summary.collected as f (f.archivePath)}
             <li>
               <span>{f.archivePath}</span>
               <span class="muted">
-                {fmtBytes(f.bytes)}{#if f.truncated} (truncated from {fmtBytes(f.totalBytes ?? f.bytes)}){/if}
+                {fmtBytes(f.bytes)}{#if f.truncated} {t("(truncated from {size})", { size: fmtBytes(f.totalBytes ?? f.bytes) })}{/if}
               </span>
             </li>
           {/each}
@@ -252,10 +250,10 @@
 
       {#if summary.skipped.length || summary.otherMods.unreadable.length}
         <details>
-          <summary>Skipped / unreadable ({summary.skipped.length + summary.otherMods.unreadable.length})</summary>
+          <summary>{t("Skipped / unreadable ({count})", { count: summary.skipped.length + summary.otherMods.unreadable.length })}</summary>
           <ul class="file-list small mono">
             {#each summary.otherMods.unreadable as p (p)}
-              <li><span>{p}</span><span class="muted">unreadable</span></li>
+              <li><span>{p}</span><span class="muted">{t("unreadable")}</span></li>
             {/each}
             {#each summary.skipped as s, i (i)}
               <li><span>{s.path}</span><span class="muted">{s.reason}</span></li>
@@ -265,20 +263,20 @@
       {/if}
 
       <details>
-        <summary>Raw summary.json</summary>
+        <summary>{t("Raw summary.json")}</summary>
         <pre class="log">{JSON.stringify(summary, null, 2)}</pre>
       </details>
 
       {#if diagnostics.lines.length}
         <details>
-          <summary>Scan log</summary>
+          <summary>{t("Scan log")}</summary>
           <pre class="log">{diagnostics.lines.join("\n")}</pre>
         </details>
       {/if}
     </div>
   {:else if diagnostics.lines.length && (diagnostics.needClick || diagnostics.error)}
     <div class="card">
-      <details open><summary>Scan log</summary><pre class="log">{diagnostics.lines.join("\n")}</pre></details>
+      <details open><summary>{t("Scan log")}</summary><pre class="log">{diagnostics.lines.join("\n")}</pre></details>
     </div>
   {/if}
 </div>

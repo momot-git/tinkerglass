@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 // Mod manifest (mod.json): types and validation. Used by the build,
 // the install planner and the web app. See docs/mods.md.
 
@@ -150,7 +151,7 @@ export type Manifest = ManifestFields & (
 
 /** Throws with a readable message when the manifest is invalid. */
 export function validateManifest(m: unknown, where = "mod.json"): Manifest {
-  const fail = (msg: string): never => { throw new Error(`${where}: ${msg}`); };
+  const fail = (msg: string): never => { throw new Error(t("{where}: {msg}", { where: where, msg: msg })); };
   validateModSchema(m, where);
   const x = m;
   // installed as manifests/<id>.json and sent whole in one control-link answer (get_manifest)
@@ -164,11 +165,11 @@ export function validateManifest(m: unknown, where = "mod.json"): Manifest {
     if (!modImageType(path)) fail(`images: ${path} must use a supported image format`);
   }
   if (x.schema === 3) {
-    if ("firmware" in x) fail("firmware is not supported in schema 3; use platforms");
-    if ("experimental" in x) fail("experimental is not supported in schema 3; use maturity");
-    if ("tinkerglass" in x) fail("tinkerglass is not supported in schema 3; use sdk");
+    if (t("firmware") in x) fail(t("firmware is not supported in schema 3; use platforms"));
+    if (t("experimental") in x) fail(t("experimental is not supported in schema 3; use maturity"));
+    if (t("tinkerglass") in x) fail(t("tinkerglass is not supported in schema 3; use sdk"));
     if (Object.values(x.platforms).some((range) => !validRange(range)))
-      fail("platforms must be a nonempty object mapping platform IDs to SemVer ranges");
+      fail(t("platforms must be a nonempty object mapping platform IDs to SemVer ranges"));
     for (const author of x.authors ?? []) {
       if (typeof author !== "string") {
         for (const field of ["github", "x", "mastodon", "website", "discord"] as const) {
@@ -181,8 +182,8 @@ export function validateManifest(m: unknown, where = "mod.json"): Manifest {
         }
       }
     }
-    if (!/^\d/.test(x.version) || !valid(x.version)) fail("version must be a SemVer version");
-    if (!validRange(x.sdk)) fail("sdk must be a SemVer range");
+    if (!/^\d/.test(x.version) || !valid(x.version)) fail(t("version must be a SemVer version"));
+    if (!validRange(x.sdk)) fail(t("sdk must be a SemVer range"));
     for (const [field, constraints] of [["requires", x.requires], ["conflicts", x.conflicts]] as const) {
       for (const [id, range] of Object.entries(constraints ?? {}))
         if (!validRange(range)) fail(`${field}: ${id} must have a SemVer range`);
@@ -190,14 +191,14 @@ export function validateManifest(m: unknown, where = "mod.json"): Manifest {
   }
   const bins = Object.keys(x.build?.bins ?? {});
   // the preload is built without them: the libraries start threads, own the screen or the USB interface, all wrong inside the stock UI
-  if (x.build?.preload?.use?.length) fail("build.preload cannot use SDK libraries (they are for build.bins)");
+  if (x.build?.preload?.use?.length) fail(t("build.preload cannot use SDK libraries (they are for build.bins)"));
   if (x.build?.protos !== undefined) {
     if (x.build.protos.some((proto) => {
       const name = proto.proto.split("/").pop()!;
       const stem = name.slice(0, -6);
       return !proto.generated.includes(`${stem}.pb.c`) || !proto.generated.includes(`${stem}.pb.h`);
     }))
-      fail("build.protos must declare relative schema, options, output and generated filenames");
+      fail(t("build.protos must declare relative schema, options, output and generated filenames"));
     // keep only the validated fields: anything else (e.g. a `ts` output) must stay inert
     x.build.protos = x.build.protos.map(({ proto, options, out, generated }) => ({ proto, options, out, generated: [...generated] }));
     const outputs = new Set<string>();
@@ -205,7 +206,7 @@ export function validateManifest(m: unknown, where = "mod.json"): Manifest {
     for (const proto of x.build.protos)
       for (const name of proto.generated) {
         const output = `${proto.out}/${name}`;
-        if (outputs.has(output) || inputs.has(output)) fail("build.protos has overlapping input or output files");
+        if (outputs.has(output) || inputs.has(output)) fail(t("build.protos has overlapping input or output files"));
         outputs.add(output);
       }
   }
@@ -249,7 +250,7 @@ export function validateManifest(m: unknown, where = "mod.json"): Manifest {
     }
   }
   if (x.home !== undefined) validateHome(x.home, fail);
-  if (x.page?.status && !x.home) fail("page: status needs a home block: the card shows home's status file");
+  if (x.page?.status && !x.home) fail(t("page: status needs a home block: the card shows home's status file"));
   return x;
 }
 

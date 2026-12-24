@@ -15,6 +15,7 @@ import type { PanelCapture, PanelClient } from "#tg/panel";
 import { describe, pairName, refusal, select, type AccelPref, type Candidate, type CodecPref, type Probe, type Selection, type Want } from "./encoder.ts";
 import { CODEC, CONFIGURE, CONTROL, EP_VERSION, RecordReader, decode, encode, type Incoming } from "./wire.ts";
 import { StreamWriter } from "./writer.ts";
+import { t } from "./text.ts";
 
 // always the panel size: the goggles have no scaler (a smaller stream would be a small picture
 // in the middle); the capture is scaled to fit on the PC (canvas below)
@@ -116,7 +117,7 @@ async function openEncoder(c: Candidate, route: Route):
   try {
     const meta = await new Promise<EncodedVideoChunkMetadata | undefined>((ok, fail) => {
       first = ok; failed = fail;
-      setTimeout(() => fail(new Error("no output within 3 s")), 3000);
+      setTimeout(() => fail(new Error(t("no output within 3 s"))), 3000);
       enc.configure(c.config);
       const canvas = new OffscreenCanvas(W, H);
       const ctx = canvas.getContext("2d")!;
@@ -140,7 +141,7 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
   const gop = Math.max(1, Math.round((o.gopSeconds ?? 2) * fps));
   const say = (s: string) => o.onLog?.(s);
 
-  if (!("VideoEncoder" in window)) throw new Error("WebCodecs VideoEncoder not available (use Chrome/Chromium)");
+  if (!("VideoEncoder" in window)) throw new Error(t("WebCodecs VideoEncoder not available (use Chrome/Chromium)"));
 
   // ---- encoder: the explicit codec and encoder, or Auto's first that works ----
   // (before the screen picker: a refusal should not cost the user a share dialog)
@@ -161,13 +162,13 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
     } catch (e) {
       o.signal?.throwIfAborted();
       // confirmed but not working: Auto tries its next choice; an explicit choice has only this one
-      const msg = `${pairName(c.codec, c.accel)} (${c.config.codec}) did not start: ${(e as Error).message}`;
+      const msg = t("{pair} ({codec}) did not start: {error}", { pair: pairName(c.codec, c.accel), codec: c.config.codec, error: (e as Error).message });
       failures.push(msg);
       say("encoder: " + msg);
     }
   }
   if (!opened)
-    throw new Error(failures.join("; ") + (want.codec === "auto" && want.accel === "auto" ? "; use eyepiece-pc" : "; choose Auto or another codec/encoder"));
+    throw new Error(failures.join("; ") + (want.codec === "auto" && want.accel === "auto" ? t("; use eyepiece-pc") : t("; choose Auto or another codec/encoder")));
   const { enc: encoder, actual } = opened;
   const cand = actual.candidate;
   const encName = pairName(cand.codec, cand.accel);
@@ -207,13 +208,13 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
   let running = true;
   let readerAbort: (() => void) | null = null;
   let statT: ReturnType<typeof setInterval> | undefined;
-  const abortStream = () => { void stop("panel closed"); };
+  const abortStream = () => { void stop(t("panel closed")); };
   let offsetUs: number | null = null, bestRtt = Infinity;
   const st = { sent: 0, bytes: 0, captured: 0, lat: [] as number[], cap: [] as number[], enc: [] as number[], dec: [] as number[],
                dropped: 0, encDropped: 0, source: "" };
   const capTs = new Map<number, number>();     // frame timestamp → performance.now() µs at encode()
 
-  const send = (b: Uint8Array) => writer.control(b).catch(e => { if (running) void stop("USB: " + (e as Error).message); });
+  const send = (b: Uint8Array) => writer.control(b).catch(e => { if (running) void stop(t("USB: {error}", { error: (e as Error).message })); });
 
   // ---- receive: Pong (clock sync), Frame (timings), Log, Info, acknowledgements ----
   const waiting = new Map<string, (status: number) => void>();       // request id → acknowledgement
@@ -250,7 +251,7 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
         for (const r of records.push(value)) onMessage(decode(r));
       }
     } catch { /* released, or a record that is not ours */ }
-    if (running) stop("the bridge's USB connection ended");
+    if (running) stop(t("the bridge's USB connection ended"));
   })();
 
   const ping = setInterval(() => void send(encode.ping(nowUs())), 1000);
@@ -275,17 +276,17 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
     else o.signal?.addEventListener("abort", () => ok(-2), { once: true });
   });
   const version = await Promise.race([info, aborted, new Promise<number>((ok) => setTimeout(() => ok(-1), 5000))]);
-  if (version === -2) await abandon("panel closed");
+  if (version === -2) await abandon(t("panel closed"));
   if (version !== EP_VERSION)
-    await abandon(version < 0 ? "the bridge did not answer" : `the bridge speaks protocol ${version}, this panel ${EP_VERSION}: update the mods`);
+    await abandon(version < 0 ? t("the bridge did not answer") : t("the bridge speaks protocol {version}, this panel {panel}: update the mods", { version, panel: EP_VERSION }));
   void send(encode.configure("1", codecId));
   const status = await Promise.race([answer, aborted, new Promise<number>((ok) => setTimeout(() => ok(-1), 5000))]);
-  if (status === -2) await abandon("panel closed");
+  if (status === -2) await abandon(t("panel closed"));
   if (status !== CONFIGURE.READY)
     await abandon(status === CONFIGURE.UNSUPPORTED
-      ? "the bridge is already showing something else: close PC Display on the goggles and start it again"
-      : status < 0 ? "the bridge did not acknowledge the stream" : `the bridge refused the stream (status ${status})`);
-  if (!running || o.signal?.aborted) await abandon("panel closed");
+      ? t("the bridge is already showing something else: close PC Display on the goggles and start it again")
+      : status < 0 ? t("the bridge did not acknowledge the stream") : t("the bridge refused the stream (status {status})", { status }));
+  if (!running || o.signal?.aborted) await abandon(t("panel closed"));
   o.signal?.addEventListener("abort", abortStream, { once: true });
   const setHeadTracking = (on: boolean) => { if (running) void send(encode.control(CONTROL.HEADTRACK, on)); };
   const recenter = () => { if (running) void send(encode.control(CONTROL.RECENTER)); };
@@ -293,23 +294,23 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
 
   // ---- encoder output → goggles ----
   route.chunk = (chunk) => {
-    const t = nowUs();
+    const now = nowUs();
     const tIn = capTs.get(chunk.timestamp);
     capTs.delete(chunk.timestamp);
-    if (tIn !== undefined) st.enc.push((t - tIn) / 1000);
+    if (tIn !== undefined) st.enc.push((now - tIn) / 1000);
     // capture → send, if the app's clock is known (Chromium stamps frames with performance.now())
-    const age = originShiftUs === null ? NaN : t - (chunk.timestamp + originShiftUs);
+    const age = originShiftUs === null ? NaN : now - (chunk.timestamp + originShiftUs);
     if (age > 0 && age < 500_000) st.cap.push(age / 1000);
     if (writer.needsKeyframe && chunk.type !== "key") { st.encDropped++; return; }
     const au = new Uint8Array(chunk.byteLength);
     chunk.copyTo(au);
     // the codec per access unit must match the acknowledged Configure, or the bridge drops us
-    const pending = writer.video(encode.video(t, codecId, chunk.type === "key", au), chunk.type === "key");
+    const pending = writer.video(encode.video(now, codecId, chunk.type === "key", au), chunk.type === "key");
     if (!pending) { st.encDropped++; return; }
-    void pending.catch((e) => { if (running) void stop("USB: " + (e as Error).message); });
+    void pending.catch((e) => { if (running) void stop(t("USB: {error}", { error: (e as Error).message })); });
     st.sent++; st.bytes += chunk.byteLength;
   };
-  route.error = (e) => { if (running) stop("encoder: " + e.message); };
+  route.error = (e) => { if (running) stop(t("encoder: {error}", { error: e.message })); };
 
   // ---- frames: 16:9 + black bars on a GPU canvas when the source isn't W×H ----
   const canvas = new OffscreenCanvas(W, H);
@@ -343,7 +344,7 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
     try {
       for (;;) { const { value, done } = await reader.read(); if (done) break; encodeFrame(value); }
     } catch { /* stopped */ }
-    if (running) void stop("screen share ended");
+    if (running) void stop(t("screen share ended"));
   })();
 
   // ---- stats ----
@@ -362,7 +363,7 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
     st.lat = []; st.cap = []; st.enc = []; st.dec = [];
   }, 3000);
 
-  async function stop(reason = "stopped") {
+  async function stop(reason = t("stopped")) {
     if (!running) return;
     running = false;
     o.signal?.removeEventListener("abort", abortStream);

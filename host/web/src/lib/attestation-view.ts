@@ -1,4 +1,5 @@
 import { GITHUB_ACTIONS_ISSUER, type AttestationIdentity, type AttestationStatement } from "#core/sigstore.ts";
+import { t } from "#web/i18n.ts";
 
 const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
@@ -7,23 +8,23 @@ const str = (value: unknown) => typeof value === "string" && value ? value : und
 export function predicateLabel(type: string | undefined): string {
   switch (type) {
     case "https://slsa.dev/provenance/v1":
-    case "https://slsa.dev/provenance/v0.2": return "Build provenance";
-    case "https://spdx.dev/Document": return "SBOM (SPDX)";
-    case "https://cyclonedx.org/bom": return "SBOM (CycloneDX)";
-    case "https://tinkerglass.org/attestation/vouch/v1": return "Maintainer vouch";
-    default: return type ?? "Attestation";
+    case "https://slsa.dev/provenance/v0.2": return t("Build provenance");
+    case "https://spdx.dev/Document": return t("SBOM (SPDX)");
+    case "https://cyclonedx.org/bom": return t("SBOM (CycloneDX)");
+    case "https://tinkerglass.org/attestation/vouch/v1": return t("Maintainer vouch");
+    default: return type ?? t("Attestation");
   }
 }
 
 export function predicateNote(type: string | undefined, identity: AttestationIdentity = {}): string | undefined {
   switch (type) {
     case "https://slsa.dev/provenance/v1":
-    case "https://slsa.dev/provenance/v0.2": return "Where and how this archive was built.";
+    case "https://slsa.dev/provenance/v0.2": return t("Where and how this archive was built.");
     case "https://tinkerglass.org/attestation/vouch/v1": return !identity.issuer
-      ? "Someone vouched for this archive; who could not be verified."
+      ? t("Someone vouched for this archive; who could not be verified.")
       : identity.issuer === GITHUB_ACTIONS_ISSUER
-        ? "A repository's workflow vouched for this archive on behalf of its maintainers."
-        : "A person signed in with their own account and vouched for this archive.";
+        ? t("A repository's workflow vouched for this archive on behalf of its maintainers.")
+        : t("A person signed in with their own account and vouched for this archive.");
     default: return undefined;
   }
 }
@@ -108,7 +109,10 @@ export function provenanceView(statement: AttestationStatement, identity: Attest
   const trigger = str(internal.event_name) ?? identity.trigger;
   if (trigger) view.trigger = trigger;
   const runner = str(internal.runner_environment) ?? identity.runner;
-  if (runner) view.runner = RUNNERS[runner] ?? { label: runner, selfHosted: false };
+  if (runner) {
+    const known = RUNNERS[runner];
+    view.runner = known ? { ...known, label: t(known.label) } : { label: runner, selfHosted: false };
+  }
   if (identity.visibility) view.visibility = identity.visibility;
   const runUrl = httpUrl(str(object(run.metadata) ? run.metadata.invocationId : undefined) ?? identity.runUrl);
   if (runUrl) {
@@ -117,6 +121,6 @@ export function provenanceView(statement: AttestationStatement, identity: Attest
   }
   if (identity.issuer) view.issuer = ISSUERS[identity.issuer] ?? identity.issuer;
   const type = str(build.buildType);
-  if (type) view.buildType = type === "https://actions.github.io/buildtypes/workflow/v1" ? "GitHub Actions workflow" : type;
+  if (type) view.buildType = type === "https://actions.github.io/buildtypes/workflow/v1" ? t("GitHub Actions workflow") : type;
   return view;
 }

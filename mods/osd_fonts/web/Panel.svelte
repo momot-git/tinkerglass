@@ -6,6 +6,7 @@
   import type { PanelClient } from "#tg/panel";
   import { drawRow, fontToTextLayer, loadFontFace, readSheets } from "./dpf.ts";
   import { buildOfa, drawSample, fontToFaces, ofaGlyphs } from "./ofa.ts";
+  import { t, tm } from "./text.ts";
 
   let { client }: { client: PanelClient } = $props();
   const manifest = client.manifest;
@@ -41,7 +42,7 @@
     previewError = "";
     (async () => {
       const bytes = name === "uploaded" ? await client.readData("pack") : await client.asset(layerPath(name));
-      if (!bytes?.length) throw new Error("no such layer on the goggles");
+      if (!bytes?.length) throw new Error(t("no such layer on the goggles"));
       const sheet = readSheets(bytes)[0];
       if (!live) return;
       drawRow(canvas!, sheet, [...SAMPLE].map((ch) => ch.charCodeAt(0)));
@@ -58,14 +59,14 @@
     gpreviewNote = "";
     if (name === "dji") {
       gcanvas.width = gcanvas.height = 0;
-      gpreviewNote = "DJI's own typeface: nothing is served.";
+      gpreviewNote = t("DJI's own typeface: nothing is served.");
       return;
     }
     (async () => {
       const bytes = name === "uploaded" ? await client.readData("goggles_pack") : await client.asset(`assets/goggles-${name}.ofa`);
-      if (!bytes?.length) throw new Error(name === "uploaded" ? "nothing uploaded yet" : "not on the goggles");
+      if (!bytes?.length) throw new Error(name === "uploaded" ? t("nothing uploaded yet") : t("not on the goggles"));
       if (live) drawSample(gcanvas!, bytes, 2, GSAMPLE);
-    })().catch((e) => { if (live) { gcanvas!.width = gcanvas!.height = 0; gpreviewNote = `no preview: ${errText(e)}`; } });
+    })().catch((e) => { if (live) { gcanvas!.width = gcanvas!.height = 0; gpreviewNote = t("no preview: {error}", { error: errText(e) }); } });
     return () => { live = false; };
   });
 
@@ -87,7 +88,7 @@
     const layer = fontToTextLayer(await loadFontFace(file));
     await client.writeData("pack", layer);
     await set("font", "uploaded");
-    note = { part: "overlay", text: `${file.name}: ${(layer.length / 1024).toFixed(0)} KB written to the goggles.` };
+    note = { part: "overlay", text: t("{name}: {kb} KB written to the goggles.", { name: file.name, kb: (layer.length / 1024).toFixed(0) }) };
   }
 
   /** The readouts' typeface: a font file is converted, an .ofa is sent as it is. The mod reads the
@@ -97,11 +98,11 @@
     let atlas: Uint8Array;
     if (/\.ofa$/i.test(file.name)) {
       atlas = new Uint8Array(await file.arrayBuffer());
-      if (!ofaGlyphs(atlas)) throw new Error(`${file.name} is not an .ofa atlas`);
+      if (!ofaGlyphs(atlas)) throw new Error(t("{name} is not an .ofa atlas", { name: file.name }));
     } else {
       atlas = buildOfa(fontToFaces(await loadFontFace(file)));
     }
-    if (atlas.length > maxKb * 1024) throw new Error(`the atlas is ${(atlas.length / 1024).toFixed(0)} KB, more than ${maxKb} KB`);
+    if (atlas.length > maxKb * 1024) throw new Error(t("the atlas is {kb} KB, more than {max} KB", { kb: (atlas.length / 1024).toFixed(0), max: maxKb }));
     await client.writeData("goggles_pack", atlas);
     let restartNeeded = false;
     const currentGfont = (await client.getConfig()).goggles_font ?? gfont;
@@ -110,7 +111,7 @@
       gfont = currentGfont;
       if ((await client.status()).running) restartNeeded = !(await client.requestRestart());
     }
-    note = { part: "goggles", text: `${file.name}: ${ofaGlyphs(atlas)![0]} glyphs, ${(atlas.length / 1024).toFixed(0)} KB on the goggles.${restartNeeded ? " Restart the goggles' UI to apply it." : ""}` };
+    note = { part: "goggles", text: t("{name}: {glyphs} glyphs, {kb} KB on the goggles.", { name: file.name, glyphs: ofaGlyphs(atlas)![0], kb: (atlas.length / 1024).toFixed(0) }) + (restartNeeded ? " " + t("Restart the goggles' UI to apply it.") : "") };
   }
 
   async function picked(el: HTMLInputElement, part: "overlay" | "goggles") {
@@ -131,60 +132,56 @@
 </script>
 
 <div class="stack fields">
-  <h4>Flight controller overlay</h4>
+  <h4>{t("Flight controller overlay")}</h4>
   <div class="field">
-    <span class="small">Preview</span>
-    <canvas bind:this={canvas} class="preview" aria-label="Preview of the overlay typeface"></canvas>
-    {#if previewError}<span class="small muted">no preview: {previewError}</span>{/if}
+    <span class="small">{t("Preview")}</span>
+    <canvas bind:this={canvas} class="preview" aria-label={t("Preview of the overlay typeface")}></canvas>
+    {#if previewError}<span class="small muted">{t("no preview: {error}", { error: previewError })}</span>{/if}
   </div>
   <div class="field">
-    <label class="small">Typeface
+    <label class="small">{t("Typeface")}
       <select value={font} onchange={(e) => void set("font", e.currentTarget.value).catch((e) => { error = errText(e); })} disabled={busy}>
-        {#each fonts as o (o)}<option value={o}>{o}</option>{/each}
+        {#each fonts as o (o)}<option value={o}>{tm(o)}</option>{/each}
       </select></label>
-    <span class="small muted">{manifest.config?.font?.help}</span>
+    <span class="small muted">{tm(manifest.config?.font?.help)}</span>
   </div>
   <div class="field">
-    <label class="small">Symbols
+    <label class="small">{t("Symbols")}
       <select value={icon} onchange={(e) => void set("icons", e.currentTarget.value).catch((e) => { error = errText(e); })} disabled={busy}>
-        {#each icons as o (o)}<option value={o}>{o}</option>{/each}
+        {#each icons as o (o)}<option value={o}>{tm(o)}</option>{/each}
       </select></label>
-    <span class="small muted">{manifest.config?.icons?.help}</span>
+    <span class="small muted">{tm(manifest.config?.icons?.help)}</span>
   </div>
   <div class="field">
-    <label class="small">Your own typeface (.ttf, .otf)
+    <label class="small">{t("Your own typeface (.ttf, .otf)")}
       <input type="file" accept=".ttf,.otf,font/ttf,font/otf" onchange={(e) => picked(e.currentTarget, "overlay")} disabled={busy} /></label>
     <span class="small muted">
-      Converted here into the goggles' own atlas format and chosen as <code>uploaded</code>; the
-      symbols keep coming from the setting above. A wide font is shrunk until the widest glyph fits
-      its cell.
+      {t("Converted here into the goggles' own atlas format and chosen as")} <code>uploaded</code>{t("; the symbols keep coming from the setting above. A wide font is shrunk until the widest glyph fits its cell.")}
     </span>
-    {#if working === "overlay"}<span class="small">Converting…</span>{/if}
+    {#if working === "overlay"}<span class="small">{t("Converting…")}</span>{/if}
     {#if note.part === "overlay"}<span class="small muted">{note.text}</span>{/if}
   </div>
 
-  <h4>Goggles' own readouts</h4>
+  <h4>{t("Goggles' own readouts")}</h4>
   <div class="field">
-    <span class="small">Preview</span>
-    <canvas bind:this={gcanvas} class="preview" aria-label="Preview of the goggles' OSD typeface"></canvas>
+    <span class="small">{t("Preview")}</span>
+    <canvas bind:this={gcanvas} class="preview" aria-label={t("Preview of the goggles' OSD typeface")}></canvas>
     {#if gpreviewNote}<span class="small muted">{gpreviewNote}</span>{/if}
   </div>
   <div class="field">
-    <label class="small">Typeface
+    <label class="small">{t("Typeface")}
       <select value={gfont} onchange={(e) => void set("goggles_font", e.currentTarget.value).catch((e) => { error = errText(e); })} disabled={busy}>
-        {#each gfonts as o (o)}<option value={o}>{o}</option>{/each}
+        {#each gfonts as o (o)}<option value={o}>{tm(o)}</option>{/each}
       </select></label>
-    <span class="small muted">{manifest.config?.goggles_font?.help}</span>
+    <span class="small muted">{tm(manifest.config?.goggles_font?.help)}</span>
   </div>
   <div class="field">
-    <label class="small">Your own typeface (.ttf, .otf or .ofa)
+    <label class="small">{t("Your own typeface (.ttf, .otf or .ofa)")}
       <input type="file" accept=".ttf,.otf,.ofa,font/ttf,font/otf,application/octet-stream" onchange={(e) => picked(e.currentTarget, "goggles")} disabled={busy} /></label>
     <span class="small muted">
-      A font file is converted here into an atlas for the four OSD sizes and chosen as
-      <code>uploaded</code>; the goggles' UI reloads to pick it up. Only the letters change: the
-      spacing stays DJI's, and so do the OSD's icons.
+      {t("A font file is converted here into an atlas for the four OSD sizes and chosen as")} <code>uploaded</code>{t("; the goggles' UI reloads to pick it up. Only the letters change: the spacing stays DJI's, and so do the OSD's icons.")}
     </span>
-    {#if working === "goggles"}<span class="small">Converting…</span>{/if}
+    {#if working === "goggles"}<span class="small">{t("Converting…")}</span>{/if}
     {#if note.part === "goggles"}<span class="small muted">{note.text}</span>{/if}
   </div>
   {#if error}<p class="small" role="alert">{error}</p>{/if}

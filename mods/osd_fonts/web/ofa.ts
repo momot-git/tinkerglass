@@ -1,6 +1,7 @@
 // An .ofa atlas for the goggles' own OSD text, built in the browser from any font: the four stock
 // OSD faces rasterised at DJI's cap heights, as gen_ofa.py --ttf does (the format is described in
 // ../ofa.h). The font file is loaded with dpf.ts' loadFontFace.
+import { t } from "./text.ts";
 
 /** The four faces, in file order: DuFontOSDFontSize22/26/32/38, their ascent and the ink height
  *  of 'T' in DJI's own face, which ours is sized to match. */
@@ -36,7 +37,7 @@ export interface Face {
 
 /** Assemble the .ofa bytes; glyphs are written sorted by code (the mod's lookup is a binary search). */
 export function buildOfa(faces: Face[]): Uint8Array {
-  if (faces.length !== FACES.length) throw new Error(`an atlas has ${FACES.length} faces`);
+  if (faces.length !== FACES.length) throw new Error(t("an atlas has {count} faces", { count: FACES.length }));
   const sorted = faces.map((f) => ({ ...f, glyphs: [...f.glyphs].sort((a, b) => a.code - b.code) }));
   const head = 8 + 16 * faces.length;
   const size = sorted.reduce((n, f) => n + f.glyphs.reduce((m, g) => m + 16 + g.w * g.h, 0), head);
@@ -56,7 +57,7 @@ export function buildOfa(faces: Face[]): Uint8Array {
     dv.setUint32(h + 12, blobOff, true);
     let blob = 0;
     f.glyphs.forEach((g, k) => {
-      if (g.w > 255 || g.h > 255 || g.advance > 255 || g.coverage.length !== g.w * g.h) throw new Error(`glyph ${g.code} does not fit an atlas record`);
+      if (g.w > 255 || g.h > 255 || g.advance > 255 || g.coverage.length !== g.w * g.h) throw new Error(t("glyph {code} does not fit an atlas record", { code: g.code }));
       const r = recOff + 16 * k;
       dv.setUint16(r, g.code, true);
       dv.setInt16(r + 2, g.ox, true);
@@ -128,7 +129,7 @@ export function fontToFaces(family: string): Face[] {
 /** Draw `text` from face `face` of an .ofa file, white on the canvas's own background, at the
  *  atlas's own advances (on the goggles DJI's advances are kept; this is only a look at the shapes). */
 export function drawSample(canvas: HTMLCanvasElement, bytes: Uint8Array, face: number, text: string): void {
-  if (!ofaGlyphs(bytes)) throw new Error("not an .ofa atlas");
+  if (!ofaGlyphs(bytes)) throw new Error(t("not an .ofa atlas"));
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const h = 8 + 16 * face;
   const ascent = dv.getUint16(h, true), count = dv.getUint16(h + 4, true);

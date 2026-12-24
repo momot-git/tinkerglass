@@ -3,6 +3,7 @@
   import { backendOf } from "#core/backend.ts";
   import { makePlan, type Plan } from "#core/plan.ts";
   import { formatKb, storageEstimate, type Disk } from "#core/sysinfo.ts";
+  import { t } from "#web/i18n.svelte.ts";
 
   let { plan, mods }: { plan?: Plan; mods?: string[] } = $props();
   let disks = $state<Disk[]>([]);
@@ -37,17 +38,17 @@
 
 {#if bytes}
   <p class="small space">
-    Install size <strong>{formatKb(Math.ceil((bytes.vendor + bytes.data) / 1024))}</strong>
+    {t("Install size")} <strong>{formatKb(Math.ceil((bytes.vendor + bytes.data) / 1024))}</strong>
     {#if rows.length === 1}
-      {#if rows[0].freeKb !== undefined}<span class="muted">{formatKb(rows[0].freeKb)} free on the goggles</span>{/if}
+      {#if rows[0].freeKb !== undefined}<span class="muted">{t("{free} free on the goggles", { free: formatKb(rows[0].freeKb) })}</span>{/if}
     {:else}
       {#each rows as row (row.mount)}
-        <span class="muted">{formatKb(row.sizeKb)} on {row.mount}{row.freeKb === undefined ? "" : `, ${formatKb(row.freeKb)} free`}</span>
+        <span class="muted">{row.freeKb === undefined ? t("{size} on {mount}", { size: formatKb(row.sizeKb), mount: row.mount }) : t("{size} on {mount}, {free} free", { size: formatKb(row.sizeKb), mount: row.mount, free: formatKb(row.freeKb) })}</span>
       {/each}
     {/if}
   </p>
 {:else if failed}
-  <p class="small muted">Install size unavailable for this selection.</p>
+  <p class="small muted">{t("Install size unavailable for this selection.")}</p>
 {/if}
 
 <style>

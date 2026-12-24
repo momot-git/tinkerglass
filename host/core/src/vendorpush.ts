@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n.ts";
 // Two-domain push of flat files into /vendor on an enforcing Goggles N3 (see docs/architecture.md, "Two layouts, two backends"):
 //   1. su: mount -o remount,rw /vendor
 //   2. stage file on /data (su push; /data/dji is readable by dji_services)
@@ -22,10 +23,10 @@ const VENDOR = "/vendor/";
 
 
 export function flatVendorPath(dest: string): string {
-  if (!dest.startsWith(VENDOR) || dest.length <= VENDOR.length) throw new Error(`not a /vendor file: ${dest}`);
+  if (!dest.startsWith(VENDOR) || dest.length <= VENDOR.length) throw new Error(tr("not a /vendor file: {dest}", { dest: dest }));
   const name = dest.slice(VENDOR.length);
-  if (name.includes("/") || name.startsWith(".")) throw new Error(`only flat files directly in /vendor are allowed: ${dest}`);
-  if (/[\s'"\\$`;|&<>]/.test(name)) throw new Error(`bad character in /vendor file name: ${dest}`);
+  if (name.includes("/") || name.startsWith(".")) throw new Error(tr("only flat files directly in /vendor are allowed: {dest}", { dest: dest }));
+  if (/[\s'"\\$`;|&<>]/.test(name)) throw new Error(tr("bad character in /vendor file name: {dest}", { dest: dest }));
   return name;
 }
 
@@ -49,7 +50,7 @@ export function validVendorMode(mode: string): boolean {
 }
 
 function checkMode(mode: string): void {
-  if (!validVendorMode(mode)) throw new Error("invalid file mode");
+  if (!validVendorMode(mode)) throw new Error(tr("invalid file mode"));
 }
 
 /** The dji_services shell line that installs the staged bytes as `dest` (cp -> sync -> mv -> chmod -> sync -> rm stage). */
@@ -99,11 +100,11 @@ export function vendorIsRo(mountOut: string): boolean {
 
 async function remount(dev: Device, how: "rw" | "ro"): Promise<void> {
   const r = await dev.sh(`mount -o remount,${how} /vendor`);
-  if (r.code !== 0) throw new Error(`remount /vendor ${how} failed (${r.code}): ${r.out.trim().slice(-200)}`);
+  if (r.code !== 0) throw new Error(tr("remount /vendor {how} failed ({code}): {slice}", { how: how, code: r.code, slice: r.out.trim().slice(-200) }));
   const m = await dev.sh("mount");
-  if (m.code !== 0) throw new Error(`mount failed (${m.code}): ${m.out.trim().slice(-200)}`);
+  if (m.code !== 0) throw new Error(tr("mount failed ({code}): {slice}", { code: m.code, slice: m.out.trim().slice(-200) }));
   if (how === "rw" ? !vendorIsRw(m.out) : !vendorIsRo(m.out))
-    throw new Error(`/vendor did not remount ${how}: ${m.out.split("\n").find((l) => / \/vendor /.test(l)) ?? "not mounted"}`);
+    throw new Error(tr("/vendor did not remount {how}: {value}", { how: how, value: m.out.split("\n").find((l) => / \/vendor /.test(l)) ?? "not mounted" }));
 }
 
 /**
@@ -120,15 +121,15 @@ export async function pushVendorFiles(
   opts: { pushed?: (i: number) => void } = {},
 ): Promise<void> {
   const cfg = fw.flat;
-  if (fw.installLayout !== "vendor_flat" || !cfg) throw new Error(`${fw.platform} does not use the flat /vendor layout`);
-  if (!fw.blackbox) throw new Error(`${fw.platform} has no dji_services channel`);
+  if (fw.installLayout !== "vendor_flat" || !cfg) throw new Error(tr("{platform} does not use the flat /vendor layout", { platform: fw.platform }));
+  if (!fw.blackbox) throw new Error(tr("{platform} has no dji_services channel", { platform: fw.platform }));
   for (const f of files) {
     flatVendorPath(f.dest);
     if (f.mode !== undefined) checkMode(f.mode);
   }
   if (!files.length) return;
 
-  log("remounting /vendor read-write…");
+  log(tr("remounting /vendor read-write…"));
   let failed: unknown;
   try {
     await remount(dev, "rw");
@@ -140,7 +141,7 @@ export async function pushVendorFiles(
       log(`dji_services: installing ${f.dest}`);
       const scmd = serviceInstallCommand(stage, f.dest, mode, tmp);
       if (!serviceCommandFits(scmd, fw.blackbox))
-        throw new Error(`service command for ${f.dest} exceeds the ${fw.blackbox.max_client_bytes}-byte blackbox limit (${serviceCommandBytes(scmd, fw.blackbox)} B)`);
+        throw new Error(tr("service command for {dest} exceeds the {max_client_bytes}-byte blackbox limit ({value} B)", { dest: f.dest, max_client_bytes: fw.blackbox.max_client_bytes, value: serviceCommandBytes(scmd, fw.blackbox) }));
       try {
         await runService(scmd);
       } finally {
@@ -148,7 +149,7 @@ export async function pushVendorFiles(
       }
       const got = await dev.pull(f.dest);
       if (!sameBytes(got, f.data))
-        throw new Error(`verification failed for ${f.dest}: device has ${got.length} B, host ${f.data.length} B`);
+        throw new Error(tr("verification failed for {dest}: device has {length} B, host {length2} B", { dest: f.dest, length: got.length, length2: f.data.length }));
       opts.pushed?.(i);
     }
   } catch (e) {
@@ -177,11 +178,11 @@ export async function removeVendorFiles(
   log: (s: string) => void = () => {},
 ): Promise<void> {
   const cfg = fw.flat;
-  if (fw.installLayout !== "vendor_flat" || !cfg) throw new Error(`${fw.platform} does not use the flat /vendor layout`);
-  if (!fw.blackbox) throw new Error(`${fw.platform} has no dji_services channel`);
+  if (fw.installLayout !== "vendor_flat" || !cfg) throw new Error(tr("{platform} does not use the flat /vendor layout", { platform: fw.platform }));
+  if (!fw.blackbox) throw new Error(tr("{platform} has no dji_services channel", { platform: fw.platform }));
   for (const d of dests) if (!/^\/vendor\/\.tg_[0-9a-f]+$/.test(d)) flatVendorPath(d);   // or a cut-off push's temporary file
   if (!dests.length) return;
-  log("remounting /vendor read-write…");
+  log(tr("remounting /vendor read-write…"));
   let failed: unknown;
   try {
     await remount(dev, "rw");
@@ -189,10 +190,10 @@ export async function removeVendorFiles(
       log(`dji_services: removing ${dest}`);
       const rcmd = `rm -f ${shq(dest)} && sync`;
       if (!serviceCommandFits(rcmd, fw.blackbox))
-        throw new Error(`service command for ${dest} exceeds the ${fw.blackbox.max_client_bytes}-byte blackbox limit`);
+        throw new Error(tr("service command for {dest} exceeds the {max_client_bytes}-byte blackbox limit", { dest: dest, max_client_bytes: fw.blackbox.max_client_bytes }));
       await runService(rcmd);
       const t = await dev.sh(`test ! -e ${shq(dest)}`);
-      if (t.code !== 0) throw new Error(`verification failed: ${dest} still exists`);
+      if (t.code !== 0) throw new Error(tr("verification failed: {dest} still exists", { dest: dest }));
     }
   } catch (e) {
     failed = e;

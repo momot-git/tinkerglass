@@ -6,6 +6,7 @@
   import { onDestroy } from "svelte";
   import type { PanelClient } from "#tg/panel";
   import { toScreenJpeg } from "./image.ts";
+  import { t, tm } from "./text.ts";
 
   const MINE = "My picture", STOCK = "DJI picture";
 
@@ -95,22 +96,22 @@
 </script>
 
 <div class="stack tight">
-  <div class="tiles" role="radiogroup" aria-label="Background">
+  <div class="tiles" role="radiogroup" aria-label={t("Background")}>
     {#each presets as name (name)}
       <button type="button" class="tile" class:on={chosen === name} role="radio" aria-checked={chosen === name}
         onclick={() => choose(name)} disabled={locked}>
         <img src={pictureOf(name)} alt="" loading="lazy" width="1920" height="1080" />
-        <span class="small">{name}</span>
+        <span class="small">{tm(name)}</span>
       </button>
     {/each}
     <button type="button" class="tile" class:on={chosen === MINE && !!mine} role="radio" aria-checked={chosen === MINE && !!mine}
-      onclick={customClick} disabled={locked} title={mine ? "Your picture" : "Upload a picture of your own"}>
+      onclick={customClick} disabled={locked} title={mine ? t("Your picture") : t("Upload a picture of your own")}>
       {#if mine}
         <img src={mine} alt="" width="1920" height="1080" />
       {:else}
         <span class="empty" aria-hidden="true">{working ? "…" : "+"}</span>
       {/if}
-      <span class="small">Custom</span>
+      <span class="small">{t("Custom")}</span>
     </button>
     <button type="button" class="tile" class:on={chosen === STOCK} role="radio" aria-checked={chosen === STOCK}
       onclick={() => choose(STOCK)} disabled={locked}>
@@ -121,17 +122,17 @@
   <input bind:this={input} id="bg-file" type="file" accept="image/*" hidden onchange={(e) => picked(e.currentTarget)} />
   {#if mine}
     <div class="row small acts">
-      <button class="link" onclick={() => input?.click()} disabled={locked}>Upload another picture</button>
-      <button class="link" onclick={remove} disabled={locked}>Delete it</button>
+      <button class="link" onclick={() => input?.click()} disabled={locked}>{t("Upload another picture")}</button>
+      <button class="link" onclick={remove} disabled={locked}>{t("Delete it")}</button>
       {#if file}
-        <span class="fit" role="radiogroup" aria-label="Scaling">
-          <label><input type="radio" name="bg-fit" checked={fit === "cover"} onchange={() => setFit("cover")} disabled={locked} /> fill</label>
-          <label><input type="radio" name="bg-fit" checked={fit === "contain"} onchange={() => setFit("contain")} disabled={locked} /> fit</label>
+        <span class="fit" role="radiogroup" aria-label={t("Scaling")}>
+          <label><input type="radio" name="bg-fit" checked={fit === "cover"} onchange={() => setFit("cover")} disabled={locked} /> {t("fill")}</label>
+          <label><input type="radio" name="bg-fit" checked={fit === "contain"} onchange={() => setFit("contain")} disabled={locked} /> {t("fit")}</label>
         </span>
       {/if}
     </div>
   {/if}
-  <p class="small muted">Shows on the goggles at once. Also chosen there: More → tinkerglass → Mods → Background.</p>
+  <p class="small muted">{t("Shows on the goggles at once. Also chosen there: More → tinkerglass → Mods → Background.")}</p>
   {#if error}<p class="small" role="alert">{error}</p>{/if}
 </div>
 

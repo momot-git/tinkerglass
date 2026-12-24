@@ -1,5 +1,6 @@
 <script lang="ts" generics="T extends string">
   // A dropdown with a checkbox per option. Nothing checked means no restriction.
+  import { t } from "#web/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
 
   let { label, options, selected = $bindable([]), placeholder }: {
@@ -14,7 +15,7 @@
   let root = $state<HTMLElement>();
   const summary = $derived(selected.length === 0 ? placeholder
     : selected.length === 1 ? options.find((option) => option.value === selected[0])?.label ?? selected[0]
-    : `${selected.length} selected`);
+    : t("{count} selected", { count: selected.length }));
 
   function toggle(value: T, checked: boolean) {
     selected = checked ? [...selected, value] : selected.filter((item) => item !== value);

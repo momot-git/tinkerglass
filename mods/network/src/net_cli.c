@@ -20,6 +20,7 @@
 #include "tg_contract.h"
 #include "tg_network_contract.h"
 #include "tg_status.h"
+#include "../../../device/runtime/common/tgc.h"
 
 enum { EXIT_FAIL = 1, EXIT_USAGE = 2 };
 enum { ST_NONE, ST_STARTING, ST_UP, ST_STOPPING };
@@ -827,6 +828,9 @@ static int ap_devices(const char *ifname, char *out, size_t n) {
 
 static int signal_bars(int dbm) { return dbm >= -55 ? 4 : dbm >= -65 ? 3 : dbm >= -75 ? 2 : 1; }
 
+/* English plural suffix; Chinese templates have no plural form. */
+static const char *plural_s(int n) { return n == 1 || tgc_lang() == TGC_LANG_ZH ? "" : "s"; }
+
 /* Home's row and card, the LIVE footer and the pills (mod.json home, tg_status.h). Whoever changes the state
  * publishes it; the holder also each poll, with measure set: only it asks the radio for the signal, never under
  * the state lock. Down: no file, so Home shows the idle reading and grey pills. */
@@ -845,13 +849,13 @@ static void status_publish(int measure) {
         snprintf(s.mode, sizeof s.mode, "%s", mode_name(cfg.mode));
     }
     const int ap = !strcmp(s.mode, "hotspot");
-    const char *net = ap ? "router" : "signal", *addr = *s.address ? s.address : "no address yet";
+    const char *net = ap ? "router" : "signal", *addr = *s.address ? s.address : tgc_tr("no address yet");
     if (k == ST_UP && ap) {
         int nd = ap_devices(s.ifname, devices, sizeof devices);
         n = snprintf(text, sizeof text,
-                     "pid=%ld\nstart=%llu\ntone=green\nvalue=%s\ndetail=%s  ·  %d device%s\nshort=Hotspot\ntag=AP\n"
+                     "pid=%ld\nstart=%llu\ntone=green\nvalue=%s\ndetail=%s\nshort=Hotspot\ntag=AP\n"
                      "glyph=router\npill=router green -\npill=person %s %d\n%s",
-                     s.pid, s.start, s.ssid, addr, nd, nd == 1 ? "" : "s", nd ? "green" : "grey", nd, devices);
+                     s.pid, s.start, s.ssid, tgc_tr_fmt("%s  ·  %d device%s", addr, nd, plural_s(nd)), nd ? "green" : "grey", nd, devices);
     } else if (k == ST_UP) {
         int rssi = 0, have = measure && is_wifi(&s) && join_rssi(s.ifname, &rssi);
         int bars = have ? signal_bars(rssi) : 0;

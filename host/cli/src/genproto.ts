@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 // protobuf schemas with committed nanopb C code, so building the device code needs the NDK and
 // nothing else. `tg dev proto` regenerates (nanopb's generator: a local Python with `pip install nanopb
 // grpcio-tools`, else in a python container); `tg dev build` and the tests only check that the committed code belongs to its
@@ -90,7 +91,7 @@ export function protoStatus(root: string, only?: Schema): ProtoStatus {
 export function checkModProtos(dir: string, protos: BuildProto[] = []): void {
   for (const proto of protos) {
     const status = protoStatus(dir, proto);
-    if (!status.current) throw new Error(`${dir}: ${status.problem}; run tg dev proto-mod --dir=${dir}`);
+    if (!status.current) throw new Error(t("{dir}: {problem}; run tg dev proto-mod --dir={dir}", { dir: dir, problem: String(status.problem) }));
   }
 }
 
@@ -138,7 +139,7 @@ const TS_PROTO_OPTIONS = [
 function generateTs(root: string, schemas: Schema[]) {
   const bin = (p: string) => {
     const f = join(root, "node_modules", p);
-    if (!existsSync(f)) throw new Error(`${f} is missing: run pnpm install`);
+    if (!existsSync(f)) throw new Error(t("{f} is missing: run pnpm install", { f: f }));
     return f;
   };
   for (const s of schemas.filter((x) => x.ts)) {
@@ -149,7 +150,7 @@ function generateTs(root: string, schemas: Schema[]) {
     });
     const r = spawnSync(process.execPath, [bin("@bufbuild/buf/bin/buf"), "generate", s.proto, "--template", template],
       { cwd: root, encoding: "utf8" });
-    if (r.status !== 0) throw new Error(`buf generate (ts-proto) failed:\n${r.stderr || r.stdout || r.error?.message}`);
+    if (r.status !== 0) throw new Error(t("buf generate (ts-proto) failed:\n{value}", { value: String(r.stderr || r.stdout || r.error?.message) }));
     const made = join(root, s.ts!.out, basename(s.proto).replace(/\.proto$/, ".ts"));
     if (made !== join(root, s.ts!.out, s.ts!.file)) renameSync(made, join(root, s.ts!.out, s.ts!.file));
   }
@@ -170,17 +171,17 @@ function generate(root: string, schemas: Schema[]): string[] {
   if (py) {
     for (const s of schemas) {
       const r = spawnSync(py, generatorArgs(s, (p) => join(root, p)), { encoding: "utf8" });
-      if (r.status !== 0) throw new Error(`nanopb generator failed:\n${r.stderr || r.stdout || r.error?.message}`);
+      if (r.status !== 0) throw new Error(t("nanopb generator failed:\n{value}", { value: String(r.stderr || r.stdout || r.error?.message) }));
     }
   } else {
     const rt = containerRuntime();
-    if (!rt) throw new Error(`no Python with nanopb's generator here and no container: ${noRuntimeReason()} `
-      + `(or: pip install "${NANOPB}" grpcio-tools)`);
+    if (!rt) throw new Error(t("no Python with nanopb's generator here and no container: {reason}", { reason: noRuntimeReason() })
+      + " " + t("(or: pip install \"{nanopb}\" grpcio-tools)", { nanopb: NANOPB }));
     const script = [`pip install --quiet --disable-pip-version-check --root-user-action=ignore "${NANOPB}" grpcio-tools`,
       ...schemas.map((s) => ["python", ...generatorArgs(s, (p) => p)].join(" "))].join(" && ");
     const r = spawnSync(rt, ["run", "--rm", "--volume", `${root}:/src`, "--workdir", "/src", "python:3.12-slim", "sh", "-c", script],
       { stdio: ["ignore", "inherit", "inherit"] });
-    if (r.status !== 0) throw new Error(`nanopb generator failed in the container (${rt}, exit ${r.status})`);
+    if (r.status !== 0) throw new Error(t("nanopb generator failed in the container ({rt}, exit {status})", { rt: rt, status: String(r.status) }));
   }
   generateTs(root, schemas);
   return schemas.flatMap((s) => mark_(root, s));
@@ -190,9 +191,9 @@ function generate(root: string, schemas: Schema[]): string[] {
 export function generateModProto(dir: string): string[] {
   dir = resolve(dir);
   const manifest = validateManifest(JSON.parse(readFileSync(join(dir, "mod.json"), "utf8")), dir);
-  if (manifest.schema !== 3) throw new Error("standalone mods require manifest schema 3");
+  if (manifest.schema !== 3) throw new Error(t("standalone mods require manifest schema 3"));
   const protos = manifest.build?.protos;
-  if (!protos?.length) throw new Error(`${dir}: no build.protos declared`);
+  if (!protos?.length) throw new Error(t("{dir}: no build.protos declared", { dir: dir }));
   const changed = generate(dir, protos);
   checkModProtos(dir, protos);
   return changed;
@@ -215,7 +216,7 @@ const schemaText = (proto: string) => proto.replace(/\/\*[\s\S]*?\*\//g, "").rep
 export function protocolOf(proto: string): number {
   const body = /\benum\s+Protocol\s*\{([^}]*)\}/.exec(schemaText(proto))?.[1];
   const values = [...(body ?? "").matchAll(/=\s*(\d+)\s*;/g)].map((m) => Number(m[1]));
-  if (!values.length) throw new Error("the control schema has no Protocol enum");
+  if (!values.length) throw new Error(t("the control schema has no Protocol enum"));
   return Math.max(...values);
 }
 
@@ -238,7 +239,7 @@ export function releaseTag(root: string): string | null {
 export function checkProtocolBump(root: string): { ok: boolean; skipped?: boolean; message: string } {
   const tag = releaseTag(root);
   if (!tag) {
-    const message = "no release tag (v*) in this clone: the protocol bump was not checked (git fetch --tags)";
+    const message = t("no release tag (v*) in this clone: the protocol bump was not checked (git fetch --tags)");
     return process.env.CI ? { ok: false, message } : { ok: true, skipped: true, message };
   }
   const r = spawnSync("git", ["show", `${tag}:${CONTROL.proto}`], { cwd: root, encoding: "utf8" });

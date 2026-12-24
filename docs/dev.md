@@ -1,3 +1,5 @@
+English | [简体中文](zh-CN/dev.md)
+
 # Development
 
 ## Setup
@@ -436,6 +438,24 @@ tg dev key BACK
 The joystick reports both axes mirrored; the contract's key map already accounts for it. Avoid
 pressing OK inside DJI's settings pages unless that is the point: it changes real settings.
 The same calls drive the app's Remote panel (Developer mode).
+
+## Languages
+
+English stays the source language and the default. Chinese is available everywhere:
+
+- **Web app and CLI**: the header button switches `en`/`zh` (stored in `tg.locale.v1`); the CLI takes
+  `--lang=zh|en` or `TG_LANG`. English source strings are the keys in `host/core/src/i18n.zh.ts`
+  (shared core and CLI), with web fragments `host/web/src/lib/i18n-zh-*.ts` merged in
+  `host/web/src/lib/i18n.zh.ts`. Svelte components import `t` from `i18n.svelte.ts`; plain modules
+  and tests import `i18n.ts`. Mod manifests and config labels use `host/web/src/lib/mod-text.ts`
+  and `i18n-zh-moddata.ts`; built-in mod panels keep their own `web/i18n-zh.ts`.
+- **On the goggles**: Settings → System → Language (`core.settings` `language=en|zh`, stored in
+  `core.settings.conf`). Device code calls `tgc_tr()` / `tgc_tr_fmt()` (`device/runtime/common/tgc_i18n.h`);
+  mods use the same helpers from `tgc.h`. The table is `device/runtime/common/tgc_i18n.inc`.
+- **Fonts**: after adding or changing translated device strings that use new characters, run
+  `python3 device/lib/ui/font/gen_font.py` with Pillow and a Noto Sans SC font available (or set
+  `TG_CJK_FONT`); it rebuilds the `.tgf` atlases from the table's characters and the English
+  glyph set. Missing glyphs render blank, so commit the regenerated atlases.
 
 ## Tests
 

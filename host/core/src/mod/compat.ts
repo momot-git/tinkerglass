@@ -1,3 +1,4 @@
+import { t as tr } from "../i18n.ts";
 // Mod compatibility framework. Checks a mod (checkout, manifest or built release archive)
 // against a target profile: the manifest's platform/SDK contract, source-level constraints
 // (hard-coded device paths, SELinux/kernel-memory access, vendor writes, data-tree exec,
@@ -47,18 +48,18 @@ interface PlatformFirmwareContract {
 
 const platforms = firmware.platforms as Record<string, PlatformFirmwareContract>;
 const n3Platform = Object.keys(platforms).find((id) => platforms[id].install_flat !== undefined);
-if (!n3Platform) throw new Error("contract/firmware.json has no platform with install_flat (Goggles N3)");
+if (!n3Platform) throw new Error(tr("contract/firmware.json has no platform with install_flat (Goggles N3)"));
 const N3_PLATFORM: string = n3Platform;
 const n3Flat = platforms[N3_PLATFORM].install_flat;
-if (!n3Flat) throw new Error(`contract/firmware.json platform ${N3_PLATFORM} has no install_flat config`);
+if (!n3Flat) throw new Error(tr("contract/firmware.json platform {N3_PLATFORM} has no install_flat config", { N3_PLATFORM: N3_PLATFORM }));
 const N3_FLAT: FlatInstallConfig = n3Flat;
 
 function platformFirmware(platform: string): string {
   const p = platforms[platform];
-  if (!p) throw new Error(`unknown platform ${JSON.stringify(platform)}`);
+  if (!p) throw new Error(tr("unknown platform {stringify}", { stringify: JSON.stringify(platform) }));
   if (p.latest) return p.latest;
   const versions = Object.keys(p.firmware);
-  if (!versions.length) throw new Error(`contract/firmware.json has no firmware for ${platform}`);
+  if (!versions.length) throw new Error(tr("contract/firmware.json has no firmware for {platform}", { platform: platform }));
   return versions[versions.length - 1];
 }
 
@@ -67,7 +68,7 @@ export function getCompatProfile(target: CompatTarget = "n3", firmwareVersion?: 
   if (target === "n3") {
     const fw = firmwareVersion ?? platformFirmware(N3_PLATFORM);
     if (!Object.hasOwn(platforms[N3_PLATFORM].firmware, fw))
-      throw new Error(`firmware ${fw} is not ${N3_PLATFORM} (${platformName(N3_PLATFORM)})`);
+      throw new Error(tr("firmware {fw} is not {N3_PLATFORM} ({value})", { fw: fw, N3_PLATFORM: N3_PLATFORM, value: platformName(N3_PLATFORM) }));
     const info = firmwareInfo(fw, N3_PLATFORM);
     const flatVendor = info.flat !== null;
     return {
@@ -82,7 +83,7 @@ export function getCompatProfile(target: CompatTarget = "n3", firmwareVersion?: 
     const platform = device.platform;
     const fw = firmwareVersion ?? platformFirmware(platform);
     if (!Object.hasOwn(platforms[platform].firmware, fw))
-      throw new Error(`firmware ${fw} is not ${platform} (${platformName(platform)})`);
+      throw new Error(tr("firmware {fw} is not {platform} ({value})", { fw: fw, platform: platform, value: platformName(platform) }));
     const info = firmwareInfo(fw, platform);
     const flatVendor = info.flat !== null;
     return {
@@ -92,7 +93,7 @@ export function getCompatProfile(target: CompatTarget = "n3", firmwareVersion?: 
       vendorRoot: device.paths.vendor_root, dataRoot: device.paths.data_root,
     };
   }
-  throw new Error(`unknown compatibility target ${JSON.stringify(target)} (expected n3 or g3)`);
+  throw new Error(tr("unknown compatibility target {stringify} (expected n3 or g3)", { stringify: JSON.stringify(target) }));
 }
 
 export type CompatSeverity = "error" | "warning" | "info";
@@ -289,7 +290,7 @@ const RULES: CompatRule[] = [
   {
     id: "manifest.legacy",
     title: "Schema 2 manifest",
-    description: "Schema 2 manifests cannot declare platforms; a schema 3 manifest is required to state firmware compatibility. A legacy firmware list that omits the target firmware is also reported.",
+    description: tr("Schema 2 manifests cannot declare platforms; a schema 3 manifest is required to state firmware compatibility. A legacy firmware list that omits the target firmware is also reported."),
     severity: "warning",
     check(ctx) {
       const m = ctx.manifest;
@@ -307,8 +308,8 @@ const RULES: CompatRule[] = [
   },
   {
     id: "manifest.sdk",
-    title: "Mod SDK range",
-    description: "The manifest's sdk range must accept the SDK version of the bundle/loader the mod is checked against.",
+    title: tr("Mod SDK range"),
+    description: tr("The manifest's sdk range must accept the SDK version of the bundle/loader the mod is checked against."),
     severity: "error",
     check(ctx) {
       const m = ctx.manifest;
@@ -321,8 +322,8 @@ const RULES: CompatRule[] = [
   },
   {
     id: "manifest.platform-missing",
-    title: "Target platform not declared",
-    description: "A schema 3 mod must list the target platform in platforms; otherwise installation on that platform is blocked.",
+    title: tr("Target platform not declared"),
+    description: tr("A schema 3 mod must list the target platform in platforms; otherwise installation on that platform is blocked."),
     severity: "error",
     check(ctx) {
       const m = ctx.manifest;
@@ -337,8 +338,8 @@ const RULES: CompatRule[] = [
   },
   {
     id: "manifest.platform-range",
-    title: "Target firmware outside platform range",
-    description: "The platforms range for the target platform must include the checked firmware version.",
+    title: tr("Target firmware outside platform range"),
+    description: tr("The platforms range for the target platform must include the checked firmware version."),
     severity: "error",
     check(ctx) {
       const m = ctx.manifest;
@@ -353,7 +354,7 @@ const RULES: CompatRule[] = [
   // source
   {
     id: "source.hardcoded-path",
-    title: "Hard-coded tinkerglass device path",
+    title: tr("Hard-coded tinkerglass device path"),
     description: `Mods must resolve paths through tg_host.path(), the TG_* environment variables or tgc_file_path()/tgc_exec_path(). On N3 files live flat as ${N3_FLAT.vendor_prefix}* in /vendor and under ${N3_FLAT.data_current}, so hard-coded G3 paths break.`,
     severity: "error",
     check(ctx) {
@@ -361,46 +362,46 @@ const RULES: CompatRule[] = [
         const paths = uniqueMatches(hit.text, new RegExp(HARDCODED_PATH.source, "g"));
         const n3 = ctx.profile.flatVendor;
         return issue("source.hardcoded-path", n3 ? "error" : "warning",
-          `hard-coded device path ${paths.map((p) => JSON.stringify(p)).join(", ")}${n3 ? " does not resolve on N3" : ""}`, {
+          tr("hard-coded device path {join}{value}", { join: paths.map((p) => JSON.stringify(p)).join(", "), value: n3 ? " does not resolve on N3" : "" }), {
             file: hit.source.path, line: hit.line,
             hint: n3
               ? `use h->path(TG_PATH_KIND_*), $TG_RUN_ROOT/$TG_DATA_DIR/$TG_CONFIG_FILE, or tgc_file_path()/tgc_exec_path() (executables/libs live as flat ${N3_FLAT.vendor_prefix}* files)`
-              : "use h->path(TG_PATH_KIND_*) or the TG_* environment variables",
+              : tr("use h->path(TG_PATH_KIND_*) or the TG_* environment variables"),
           });
       });
     },
   },
   {
     id: "n3.selinux-bypass",
-    title: "SELinux or kernel-memory access",
-    description: "N3 keeps SELinux enforcing and returns EPERM for /dev/mem; mods run in u:r:dji_services:s0 and cannot change the mode.",
+    title: tr("SELinux or kernel-memory access"),
+    description: tr("N3 keeps SELinux enforcing and returns EPERM for /dev/mem; mods run in u:r:dji_services:s0 and cannot change the mode."),
     severity: "error",
     targets: ["n3"],
     check(ctx) {
       return scanSources(ctx, SELINUX_TOKEN).map((hit) =>
-        issue("n3.selinux-bypass", "error", "N3 keeps SELinux enforcing; mods cannot change SELinux mode or write kernel memory", {
+        issue("n3.selinux-bypass", "error", tr("N3 keeps SELinux enforcing; mods cannot change SELinux mode or write kernel memory"), {
           file: hit.source.path, line: hit.line,
-          hint: "remove setenforce//dev/mem/devmem/runcon/setcon access; use tg_host APIs and the Enforcing-compatible paths",
+          hint: tr("remove setenforce//dev/mem/devmem/runcon/setcon access; use tg_host APIs and the Enforcing-compatible paths"),
         }));
     },
   },
   {
     id: "n3.boot-trigger",
-    title: "Upgrade-test boot trigger access",
-    description: "/cache/upgrade_test and its saved command are the stock update-test boot trigger; a mod must not read or write it.",
+    title: tr("Upgrade-test boot trigger access"),
+    description: tr("/cache/upgrade_test and its saved command are the stock update-test boot trigger; a mod must not read or write it."),
     severity: "error",
     targets: ["n3"],
     check(ctx) {
       return scanSources(ctx, BOOT_TRIGGER).map((hit) =>
         issue("n3.boot-trigger", "error", `${device.paths.cache_dir} is the stock boot trigger; a mod must not touch it`, {
-          file: hit.source.path, line: hit.line, hint: "boot start is managed by tinkerglass (tg boot on|off)",
+          file: hit.source.path, line: hit.line, hint: tr("boot start is managed by tinkerglass (tg boot on|off)"),
         }));
     },
   },
   {
     id: "n3.vendor-write",
-    title: "Write or namespace change in /vendor or /system",
-    description: "On N3 /vendor is a flat read-only directory: no directories/symlinks may be created, nothing relabeled, and no stock or system partition may be modified.",
+    title: tr("Write or namespace change in /vendor or /system"),
+    description: tr("On N3 /vendor is a flat read-only directory: no directories/symlinks may be created, nothing relabeled, and no stock or system partition may be modified."),
     severity: "error",
     targets: ["n3"],
     check(ctx) {
@@ -409,9 +410,9 @@ const RULES: CompatRule[] = [
         const mutates = MUTATE_CALL.test(hit.text);
         const writes = OPEN_CALL.test(hit.text) && WRITE_FLAG.test(hit.text);
         if (!mutates && !writes) continue;
-        out.push(issue("n3.vendor-write", "error", "direct write or directory/mount/relabel operation on /vendor or /system", {
+        out.push(issue("n3.vendor-write", "error", tr("direct write or directory/mount/relabel operation on /vendor or /system"), {
           file: hit.source.path, line: hit.line,
-          hint: "write only under run/data/config from h->path(); tgd owns /vendor installation and boot files",
+          hint: tr("write only under run/data/config from h->path(); tgd owns /vendor installation and boot files"),
         }));
       }
       return out;
@@ -419,7 +420,7 @@ const RULES: CompatRule[] = [
   },
   {
     id: "n3.data-exec",
-    title: "Execute or dlopen from a data/run path",
+    title: tr("Execute or dlopen from a data/run path"),
     description: `On N3 Enforcing, dji_services may read /data (run/, data/) but cannot execute or mmap binaries from it; only flat ${N3_FLAT.vendor_prefix}* files in /vendor are executable and core.menu/tgd resolve those.`,
     severity: "warning",
     targets: ["n3"],
@@ -430,7 +431,7 @@ const RULES: CompatRule[] = [
         if (!EXEC_CALL.test(text) || !DATA_PATH.test(text)) continue;
         const lines = text.split("\n");
         const line = Math.max(1, lines.findIndex((l) => EXEC_CALL.test(l)) + 1);
-        out.push(issue("n3.data-exec", "warning", "exec or dlopen is used together with a mod data/run path; /data is not executable by dji_services on N3", {
+        out.push(issue("n3.data-exec", "warning", tr("exec or dlopen is used together with a mod data/run path; /data is not executable by dji_services on N3"), {
           file: source.path, line,
           hint: `install helpers through build.bins and start them via a menu entry (flat ${N3_FLAT.vendor_prefix}* file), or resolve shared tinkerglass binaries with tgc_exec_path()`,
         }));
@@ -460,7 +461,7 @@ const RULES: CompatRule[] = [
   },
   {
     id: "n3.g3-symbol",
-    title: "G3-specific symbol or name",
+    title: tr("G3-specific symbol or name"),
     description: `Names containing ${G3_PLATFORM_UP}/${G3_PLATFORM} refer to Goggles 3 (${G3_PLATFORM}) resources or symbols; verify they exist (or have a fallback) on N3 (${N3_PLATFORM}).`,
     severity: "warning",
     targets: ["n3"],
@@ -470,13 +471,13 @@ const RULES: CompatRule[] = [
         const tokens = uniqueMatches(hit.text, new RegExp(G3_SYMBOL.source, "g"));
         out.push(issue("n3.g3-symbol", "warning", `G3-specific name ${tokens.map((t) => JSON.stringify(t)).join(", ")}; verify it exists or falls back on N3 (${N3_PLATFORM})`, {
           file: hit.source.path, line: hit.line,
-          hint: "resolve the N3 symbol name or check the dlsym result and keep a working fallback",
+          hint: tr("resolve the N3 symbol name or check the dlsym result and keep a working fallback"),
         }));
       }
       for (const a of ctx.artifacts)
         if (findAscii(a.data, G3_PLATFORM_UP))
           out.push(issue("n3.g3-symbol", "warning", `built file contains a ${G3_PLATFORM_UP} (G3) symbol name; verify N3 (${N3_PLATFORM}) compatibility`,
-            { file: a.path, hint: "add a fallback for the N3 symbol name or check dlsym at runtime" }));
+            { file: a.path, hint: tr("add a fallback for the N3 symbol name or check dlsym at runtime") }));
       return out;
     },
   },
@@ -485,22 +486,22 @@ const RULES: CompatRule[] = [
   {
     id: "artifact.missing",
     artifactRule: true,
-    title: "Declared artifact missing",
-    description: "Every preload library and binary declared in build.preload/build.bins must exist in a built release.",
+    title: tr("Declared artifact missing"),
+    description: tr("Every preload library and binary declared in build.preload/build.bins must exist in a built release."),
     severity: "error",
     check(ctx) {
       const have = artifactMap(ctx);
       return expectedArtifacts(ctx.manifest).filter((e) => !have.has(e.path))
         .map((e) => issue("artifact.missing", "error", `missing ${e.path} (declared in build.${e.kind === "preload" ? "preload" : `bins`})`, {
-          file: e.path, hint: "rebuild the mod release (tg dev build)",
+          file: e.path, hint: tr("rebuild the mod release (tg dev build)"),
         }));
     },
   },
   {
     id: "artifact.elf",
     artifactRule: true,
-    title: "Not an AArch64 PIE ELF",
-    description: "Preload libraries and programs must be valid 64-bit little-endian AArch64 ELF shared objects/PIE executables (the goggles are arm64).",
+    title: tr("Not an AArch64 PIE ELF"),
+    description: tr("Preload libraries and programs must be valid 64-bit little-endian AArch64 ELF shared objects/PIE executables (the goggles are arm64)."),
     severity: "error",
     check(ctx) {
       const have = artifactMap(ctx);
@@ -515,11 +516,11 @@ const RULES: CompatRule[] = [
         }
         if (info.machine !== EM_AARCH64)
           out.push(issue("artifact.elf", "error", `not an AArch64 ELF (e_machine ${info.machine}); the goggles run arm64`, {
-            file: a.path, hint: "compile with the Android NDK aarch64 toolchain (tg dev build)",
+            file: a.path, hint: tr("compile with the Android NDK aarch64 toolchain (tg dev build)"),
           }));
         if (info.type !== ET_DYN)
           out.push(issue("artifact.elf", "error", `not a shared object or PIE executable (e_type ${info.type})`, {
-            file: a.path, hint: "build libraries with -shared -fPIC and programs with -fPIE -pie",
+            file: a.path, hint: tr("build libraries with -shared -fPIC and programs with -fPIE -pie"),
           }));
       }
       return out;
@@ -528,8 +529,8 @@ const RULES: CompatRule[] = [
   {
     id: "artifact.elf-needed",
     artifactRule: true,
-    title: "Disallowed shared library dependency",
-    description: "Only bionic's libc.so, libdl.so, libm.so and liblog.so may be DT_NEEDED by a mod artifact.",
+    title: tr("Disallowed shared library dependency"),
+    description: tr("Only bionic's libc.so, libdl.so, libm.so and liblog.so may be DT_NEEDED by a mod artifact."),
     severity: "error",
     check(ctx) {
       const have = artifactMap(ctx);
@@ -542,7 +543,7 @@ const RULES: CompatRule[] = [
         const bad = info.needed.filter((n) => !ALLOWED_NEEDED.has(n));
         if (bad.length)
           out.push(issue("artifact.elf-needed", "error", `needs ${bad.join(", ")}; allowed: ${[...ALLOWED_NEEDED].join(", ")}`, {
-            file: a.path, hint: "link only bionic libc/libdl/libm/liblog; bundle code in your mod instead of external libraries",
+            file: a.path, hint: tr("link only bionic libc/libdl/libm/liblog; bundle code in your mod instead of external libraries"),
           }));
       }
       return out;
@@ -551,8 +552,8 @@ const RULES: CompatRule[] = [
   {
     id: "artifact.elf-textrel",
     artifactRule: true,
-    title: "Text relocations",
-    description: "Android's loader rejects ELF files with text relocations.",
+    title: tr("Text relocations"),
+    description: tr("Android's loader rejects ELF files with text relocations."),
     severity: "error",
     check(ctx) {
       const have = artifactMap(ctx);
@@ -562,8 +563,8 @@ const RULES: CompatRule[] = [
         if (!a) continue;
         const info = artifactElf(a.data);
         if (info instanceof Error || !info.textrel) continue;
-        out.push(issue("artifact.elf-textrel", "error", "has text relocations, which Android's loader rejects", {
-          file: a.path, hint: "compile with -fPIC/-fPIE (the standard build flags do this)",
+        out.push(issue("artifact.elf-textrel", "error", tr("has text relocations, which Android's loader rejects"), {
+          file: a.path, hint: tr("compile with -fPIC/-fPIE (the standard build flags do this)"),
         }));
       }
       return out;
@@ -572,8 +573,8 @@ const RULES: CompatRule[] = [
   {
     id: "artifact.preload-symbols",
     artifactRule: true,
-    title: "Missing preload exports",
-    description: "A preload library must export TG_MOD's symbols (tg_mod_id, tg_mod_sdk_major/minor/patch) and tg_mod_init with default visibility.",
+    title: tr("Missing preload exports"),
+    description: tr("A preload library must export TG_MOD's symbols (tg_mod_id, tg_mod_sdk_major/minor/patch) and tg_mod_init with default visibility."),
     severity: "error",
     check(ctx) {
       if (!ctx.manifest.build?.preload) return [];
@@ -586,15 +587,15 @@ const RULES: CompatRule[] = [
       if (!missing.length) return [];
       return [issue("artifact.preload-symbols", "error", `preload library is missing exported symbol(s) ${missing.join(", ")}`, {
         file: a.path,
-        hint: "declare TG_MOD(\"<id>\") and export tg_mod_init with __attribute__((visibility(\"default\"))) (preloads compile with -fvisibility=hidden)",
+        hint: tr("declare TG_MOD(\"<id>\") and export tg_mod_init with __attribute__((visibility(\"default\"))) (preloads compile with -fvisibility=hidden)"),
       })];
     },
   },
   {
     id: "artifact.preload-id",
     artifactRule: true,
-    title: "Preload mod id mismatch",
-    description: "The tg_mod_id string embedded by TG_MOD must equal the manifest id.",
+    title: tr("Preload mod id mismatch"),
+    description: tr("The tg_mod_id string embedded by TG_MOD must equal the manifest id."),
     severity: "error",
     check(ctx) {
       if (!ctx.manifest.build?.preload) return [];
@@ -604,7 +605,7 @@ const RULES: CompatRule[] = [
       if (info instanceof Error || !info.exports.has("tg_mod_id")) return [];
       const id = info.symbolString("tg_mod_id");
       if (id === undefined)
-        return [issue("artifact.preload-id", "error", "could not read tg_mod_id from the preload library", { file: a.path })];
+        return [issue("artifact.preload-id", "error", tr("could not read tg_mod_id from the preload library"), { file: a.path })];
       if (id === ctx.manifest.id) return [];
       return [issue("artifact.preload-id", "error", `tg_mod_id is ${JSON.stringify(id)}, expected ${JSON.stringify(ctx.manifest.id)}`, {
         file: a.path, hint: `make TG_MOD(${JSON.stringify(ctx.manifest.id)}) and the manifest id match`,
@@ -614,8 +615,8 @@ const RULES: CompatRule[] = [
   {
     id: "artifact.preload-sdk",
     artifactRule: true,
-    title: "Preload SDK version incompatible",
-    description: "The SDK version embedded in a preload library must have the same major as the loader and be no newer: a loader at X.Y.Z accepts X.* up to X.Y.Z.",
+    title: tr("Preload SDK version incompatible"),
+    description: tr("The SDK version embedded in a preload library must have the same major as the loader and be no newer: a loader at X.Y.Z accepts X.* up to X.Y.Z."),
     severity: "error",
     check(ctx) {
       if (!ctx.manifest.build?.preload) return [];
@@ -626,22 +627,22 @@ const RULES: CompatRule[] = [
       if (!["tg_mod_sdk_major", "tg_mod_sdk_minor", "tg_mod_sdk_patch"].every((n) => info.exports.has(n))) return [];
       const ma = info.symbolInt32("tg_mod_sdk_major"), mi = info.symbolInt32("tg_mod_sdk_minor"), pa = info.symbolInt32("tg_mod_sdk_patch");
       if (ma === undefined || mi === undefined || pa === undefined)
-        return [issue("artifact.preload-sdk", "error", "could not read the embedded SDK version from the preload library", { file: a.path })];
+        return [issue("artifact.preload-sdk", "error", tr("could not read the embedded SDK version from the preload library"), { file: a.path })];
       const modSdk = `${ma}.${mi}.${pa}`;
       if (valid(modSdk) === modSdk && major(modSdk) === major(ctx.profile.sdk) && lte(modSdk, ctx.profile.sdk)) return [];
       return [issue("artifact.preload-sdk", "error", `built against mod SDK ${modSdk}, incompatible with the app SDK ${ctx.profile.sdk} (same major, no newer)`, {
-        file: a.path, hint: "rebuild with the current SDK (tg dev build)",
+        file: a.path, hint: tr("rebuild with the current SDK (tg dev build)"),
       })];
     },
   },
   {
     id: "check.source-scan-skipped",
-    title: "Source rules not run on a built release",
-    description: "A release archive contains compiled files only; source-level rules need a checkout (--dir=<checkout>).",
+    title: tr("Source rules not run on a built release"),
+    description: tr("A release archive contains compiled files only; source-level rules need a checkout (--dir=<checkout>)."),
     severity: "info",
     check(ctx) {
       if (ctx.sourceKind !== "release") return [];
-      return [issue("check.source-scan-skipped", "info", "built release checked (manifest and ELF artifacts); run with --dir=<checkout> to scan the source code as well")];
+      return [issue("check.source-scan-skipped", "info", tr("built release checked (manifest and ELF artifacts); run with --dir=<checkout> to scan the source code as well"))];
     },
   },
 ];

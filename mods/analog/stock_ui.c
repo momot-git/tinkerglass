@@ -40,6 +40,7 @@
 #include <unistd.h>
 
 #include "../../device/core/display/bgsupp.h"
+#include "../../device/runtime/common/tgc.h"
 #include "record.h"
 #include "stock_ui.h"
 #include "tg_request.h"
@@ -87,7 +88,7 @@ EXPORT void DuNotificationViewCapsule_UpdateCaption(void *self, void *note)
     REAL(void, "DuNotificationViewCapsule_UpdateCaption", void *, void *);
     void *ours[0x100 / sizeof(void *)] = { 0 };
     if (stock_ui_analog() && g_set_visible && CONNECTING(note)) {
-        void *s = g_connecting && g_new_str ? g_new_str("Connecting to Analog") : NULL;
+        void *s = g_connecting && g_new_str ? g_new_str(tgc_tr("Connecting to Analog")) : NULL;
         if (!s) { g_set_visible(self, 0); return; }
         ours[LINE_CAPTION / sizeof(void *)] = s;        /* all it reads: the caption and the level */
         memcpy((char *)ours + NOTE_LEVEL, (char *)note + NOTE_LEVEL, 4);
@@ -101,7 +102,7 @@ EXPORT void DuNotificationViewCapsule_UpdateCaption(void *self, void *note)
 static void *g_toast_class;
 static int64_t g_refused;               /* UI thread: until when the refusal is shown, 0: none */
 #define ARMED "Disarm the aircraft before switching to Analog"
-static const char *g_why = ARMED;       /* UI thread: what the refusal says */
+static const char *g_why;              /* UI thread: what the refusal says; NULL is the armed refusal */
 static const char *volatile g_why_next; /* for refuse_now() */
 
 EXPORT void DuNotificationViewToast_PopUpWithNotification(void *self, void *note)
@@ -109,7 +110,7 @@ EXPORT void DuNotificationViewToast_PopUpWithNotification(void *self, void *note
     REAL(void, "DuNotificationViewToast_PopUpWithNotification", void *, void *);
     void *ours[0x100 / sizeof(void *)] = { 0 };
     if (g_refused && *(void **)self == g_toast_class && !stock_ui_analog()) {       /* the answer to a press goes first */
-        if (g_new_str && (ours[NOTE_CAPTION / sizeof(void *)] = g_new_str(g_why))) note = ours;
+        if (g_new_str && (ours[NOTE_CAPTION / sizeof(void *)] = g_new_str(tgc_tr(g_why ? g_why : ARMED)))) note = ours;
     } else if (stock_ui_analog() && (CONNECT_FAILED(note) || (!note && *(void **)self == g_toast_class))) {
         note = NULL;            /* none */
         if (g_message[0] && g_new_str && (ours[NOTE_CAPTION / sizeof(void *)] = g_new_str(g_message))) note = ours;
@@ -161,7 +162,7 @@ EXPORT void *DuStatusMenuStatusMenuDataSource_At(void *self, int i)
     char *item = real ? real(self, i) : NULL;
     const int ours = t_row && item && g_share_str && g_set_frame && CONNECTING(t_note);
     t_row = 0;
-    void *s = ours ? g_new_str("Select the channel in More > tinkerglass > Mods > Analog FPV") : NULL;
+    void *s = ours ? g_new_str(tgc_tr("Select the channel in More > tinkerglass > Mods > Analog FPV")) : NULL;
     if (s) {
         *(void **)(item + ITEM_TITLE) = g_share_str(s);
         if (*(void **)(item + ITEM_VALUE)) g_set_frame(*(void **)(item + ITEM_VALUE), none);

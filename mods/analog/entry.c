@@ -38,6 +38,7 @@
 
 #include "files_lock.h"
 #include "tg.h"
+#include "../../device/runtime/common/tgc.h"
 #include "tg_request.h"
 #include "tg_status.h"
 #include "entry.h"
@@ -368,7 +369,7 @@ static void refuse_start(const char *last, int ours)
     if (files_missing(g_cmd)) files_mode_locked(g_conf, 0, 0);
     close(lock);
     if (ours && cmd_append(g_cmd, "set-mode digital") != 0) TG_LOG(H, TG_WARN, "the radio could not be sent back to digital");
-    stock_ui_refuse_later("Close the camera view (double tap), then select Analog again");
+    stock_ui_refuse_later(tgc_tr("Close the camera view (double tap), then select Analog again"));
 }
 
 /* Starts in a row without a picture or a search: something kills it at once, and the rest is left to a power cycle */
@@ -434,8 +435,8 @@ static void no_signal(const char *status, char *out, size_t n)
     const char *ch = kv_find(status, "channel");
     out[0] = 0;
     if (strncmp(status, "state=viewing\n", 14) || kv_int(status, "video", 1)) return;
-    snprintf(out, n, "No video signal on %.*s (%d MHz). Check the video transmitter or select another channel in More > tinkerglass > Mods > Analog FPV",
-             ch ? (int)strcspn(ch, "\n") : 0, ch ? ch : "", kv_int(status, "freq_mhz", 0));
+    snprintf(out, n, "%s", tgc_tr_fmt("No video signal on %.*s (%d MHz). Check the video transmitter or select another channel in More > tinkerglass > Mods > Analog FPV",
+             ch ? (int)strcspn(ch, "\n") : 0, ch ? ch : "", kv_int(status, "freq_mhz", 0)));
 }
 
 /* Analog was on last: the UI starts as analog instead of looking for O4 until the service runs. Rounds

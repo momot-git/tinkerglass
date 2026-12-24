@@ -1,8 +1,10 @@
+import { t } from "#web/i18n.ts";
+
 export type JsonToken = { text: string; kind: "key" | "string" | "number" | "literal" | "" };
 
 export function highlightJson(value: unknown): JsonToken[] {
   const json = JSON.stringify(value, null, 2);
-  if (json === undefined) throw new Error("Cannot display non-JSON data");
+  if (json === undefined) throw new Error(t("Cannot display non-JSON data"));
   const pattern = /"(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|\b(?:true|false|null)\b/g;
   const tokens: JsonToken[] = [];
   let end = 0;

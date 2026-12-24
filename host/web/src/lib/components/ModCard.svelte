@@ -9,6 +9,8 @@
   import AvailableMod from "./AvailableMod.svelte";
   import ExternalPanel from "./ExternalPanel.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
+  import { t } from "#web/i18n.svelte.ts";
+  import { companionLabel, configHelp, configLabel, configOptionLabel, configUnit, dataLabel } from "#web/mod-text.ts";
 
   let { id, version, manifest: shown, snapshot, active = true, ondirty }: { id: string; version: string; manifest?: Manifest; snapshot: InstalledMods | null; active?: boolean; ondirty?: (dirty: boolean) => void } = $props();
 
@@ -107,7 +109,7 @@
   async function upload(slot: { file: string; max_kb: number }, input: HTMLInputElement) {
     const f = input.files?.[0];
     if (!f) return;
-    if (f.size > slot.max_kb * 1024) { app.error = `${f.name} is larger than ${slot.max_kb} KB`; return; }
+    if (f.size > slot.max_kb * 1024) { app.error = t("{name} is larger than {size} KB", { name: f.name, size: slot.max_kb }); return; }
     await app.setData(id, slot.file, new Uint8Array(await f.arrayBuffer()));
     input.value = "";
   }
@@ -117,28 +119,27 @@
   detailHref={resolve("/mod/installed/[id]", { id })}
   local={!!installed?.local}>
   {#if manifest?.links?.companions?.length}
-    <p class="small">Works with: {#each manifest.links.companions as c, i (c.url)}{i ? ", " : ""}{#if safeModLink(c.url)}<a href={safeModLink(c.url) ?? undefined}>{c.label}</a>{:else}{c.label}{/if}{/each}</p>
+    <p class="small">{t("Works with:")} {#each manifest.links.companions as c, i (c.url)}{i ? ", " : ""}{#if safeModLink(c.url)}<a href={safeModLink(c.url) ?? undefined}>{companionLabel(c)}</a>{:else}{companionLabel(c)}{/if}{/each}</p>
   {/if}
 
   <hr class="mod-divider" />
 
   {#if incompatible}
     <p class="small" role="alert">
-      Built for another tinkerglass version ({incompatible.reason}). Install its current release with Add or remove
-      mods; the next install removes it otherwise.
+      {t("Built for another tinkerglass version ({reason}). Install its current release with Add or remove mods; the next install removes it otherwise.", { reason: incompatible.reason })}
     </p>
   {:else if !hasPanel && !loadingPanel}
     <div class="save-pill">
       {#if saveMode === "dirty"}
-        <span class="pill warn">Unsaved changes</span>
+        <span class="pill warn">{t("Unsaved changes")}</span>
       {:else if justSaved}
-        <span class="pill ok"><Icon name="check" size={14} /> Saved</span>
+        <span class="pill ok"><Icon name="check" size={14} /> {t("Saved")}</span>
       {:else if saveMode === "auto"}
-        <span class="pill ok">Auto-saves</span>
+        <span class="pill ok">{t("Auto-saves")}</span>
       {:else if saveMode === "manual"}
-        <span class="pill idle">Manual save</span>
+        <span class="pill idle">{t("Manual save")}</span>
       {:else}
-        <span class="pill idle">Session only</span>
+        <span class="pill idle">{t("Session only")}</span>
       {/if}
     </div>
   {/if}
@@ -152,13 +153,13 @@
   {:else if legacyPanel && panel && manifest}
     <panel.default {manifest} />
   {:else if panelError}
-    <p class="small" role="alert">The panel failed to load: {panelError} Generic settings are shown instead.</p>
+    <p class="small" role="alert">{t("The panel failed to load: {error} Generic settings are shown instead.", { error: panelError })}</p>
   {:else if panelDeclared && !loadingPanel}
-    <p class="small muted">This mod's panel is not stored on the goggles; install it again to use it. Generic settings are shown instead.</p>
+    <p class="small muted">{t("This mod's panel is not stored on the goggles; install it again to use it. Generic settings are shown instead.")}</p>
   {/if}
 
   {#if loadingPanel}
-    <p class="small muted" role="status">Loading…</p>
+    <p class="small muted" role="status">{t("Loading…")}</p>
   {/if}
 
   {#if !hasPanel && !loadingPanel && manifest && fields.length}
@@ -166,32 +167,32 @@
       {#each fields.filter(([, f]) => settingShown(manifest.config!, f, values)) as [key, f] (key)}
         <div class="field">
           {#if f.type === "bool"}
-            <label class="check"><input type="checkbox" id="{id}-{key}" checked={!!values[key]} onchange={(e) => edit(key, e.currentTarget.checked)} /> {f.label}</label>
+            <label class="check"><input type="checkbox" id="{id}-{key}" checked={!!values[key]} onchange={(e) => edit(key, e.currentTarget.checked)} /> {configLabel(f)}</label>
           {:else if f.type === "enum"}
-            <label class="small">{f.label}
+            <label class="small">{configLabel(f)}
               <select id="{id}-{key}" value={String(values[key] ?? f.default)} onchange={(e) => edit(key, e.currentTarget.value)}>
-                {#each f.options ?? [] as o (o)}<option>{o}</option>{/each}
+                {#each f.options ?? [] as o (o)}<option value={o}>{configOptionLabel(f, o)}</option>{/each}
               </select></label>
           {:else if f.type === "int"}
-            <label class="small">{f.label} <span class="muted">{values[key] ?? f.default}{f.unit ?? ""}</span>
+            <label class="small">{configLabel(f)} <span class="muted">{values[key] ?? f.default}{configUnit(f)}</span>
               <input id="{id}-{key}" type="range" min={f.min ?? 0} max={f.max ?? 100} step={f.step ?? 1}
                 value={Number(values[key] ?? f.default)} oninput={(e) => edit(key, Number(e.currentTarget.value), false)}
                 onchange={(e) => edit(key, Number(e.currentTarget.value))} /></label>
           {:else}
-            <label class="small">{f.label}
+            <label class="small">{configLabel(f)}
               <input id="{id}-{key}" type={f.secret ? "password" : "text"} value={String(values[key] ?? f.default)} oninput={(e) => edit(key, e.currentTarget.value, false)}
                 onchange={(e) => edit(key, e.currentTarget.value)} /></label>
           {/if}
-          {#if f.help}<span class="small muted">{f.help}</span>{/if}
+          {#if f.help}<span class="small muted">{configHelp(f)}</span>{/if}
         </div>
       {/each}
 
       {#if dirty}
         <div class="save-bar dirty">
-          <span class="small">You have unsaved changes.{reload ? " Saving restarts the mods." : ""}</span>
+          <span class="small">{t("You have unsaved changes.")}{reload ? ` ${t("Saving restarts the mods.")}` : ""}</span>
           <div class="row">
-            <button type="button" class="ghost" onclick={discard} disabled={!!app.busy}>Discard</button>
-            <button class="primary" disabled={!!app.busy}>{reload ? "Save and restart mods" : "Save"}</button>
+            <button type="button" class="ghost" onclick={discard} disabled={!!app.busy}>{t("Discard")}</button>
+            <button class="primary" disabled={!!app.busy}>{reload ? t("Save and restart mods") : t("Save")}</button>
           </div>
         </div>
       {/if}
@@ -201,7 +202,7 @@
   {#if !hasPanel && !loadingPanel && !legacyPanel && manifest?.data}
     <div class="stack tight">
       {#each Object.entries(manifest.data) as [key, slot] (key)}
-        <label class="small">{slot.label}
+        <label class="small">{dataLabel(slot)}
           <input id="{id}-data-{key}" type="file" accept={slot.accept} onchange={(e) => upload(slot, e.currentTarget)} /></label>
       {/each}
     </div>
@@ -210,9 +211,9 @@
   {#if !incompatible && !hasPanel && !loadingPanel && (saveMode === "auto" || (saveMode === "manual" && !dirty))}
     <p class="small muted save-hint">
       {#if saveMode === "auto"}
-        Changes apply and save to the goggles immediately.
+        {t("Changes apply and save to the goggles immediately.")}
       {:else}
-        Changes are saved only when you click Save.
+        {t("Changes are saved only when you click Save.")}
       {/if}
     </p>
   {/if}

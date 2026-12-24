@@ -7,6 +7,7 @@ import { formatDiagnosticsFilename, type DiagnosticsSummary } from "#core/diagno
 import type { TgdStatus } from "#core/tgd.ts";
 import { strToU8, zipSync } from "fflate";
 import { app } from "./app.svelte.ts";
+import { t } from "#web/i18n.ts";
 import { LinkGoggles } from "#core/goggles.ts";
 import { connection } from "./connection.svelte.ts";
 import { timeline } from "./progress.ts";
@@ -79,7 +80,7 @@ export async function demo(name: string) {
   const now = Date.now();
   const base = name.replace(/-untested$/, "");
   switch (base) {
-    case "connecting": app.screen = "connecting"; app.stage = "waiting"; app.busy = "Connecting"; break;
+    case "connecting": app.screen = "connecting"; app.stage = "waiting"; app.busy = t("Connecting"); break;
     case "nonechosen": app.noneChosen = true; break;
     case "needclick": app.needClick = true; break;
     case "install": connect(); app.status = null; app.screen = "install"; break;
@@ -88,7 +89,7 @@ export async function demo(name: string) {
       // a class instance, as a real USBDevice is: $state would proxy a plain object, and the
       // disconnect's device would no longer be the one asked about
       const device = new (class FakeUSBDevice {})() as unknown as USBDevice;
-      app.screen = "connecting"; app.stage = "usb"; app.busy = "Connecting";
+      app.screen = "connecting"; app.stage = "usb"; app.busy = t("Connecting");
       app.deviceQuestion = { id: { raw: "xx000", assumedPlatform: "zv902" }, device, answer: () => { app.deviceQuestion = null; } };
       // U unplugs it: WebUSB's disconnect event for this device, through the app's own listener
       addEventListener("keydown", (e) => {
@@ -98,43 +99,43 @@ export async function demo(name: string) {
     }
     case "fwdialog": connect(); app.status = null; app.screen = "install"; app.fwQuestion = { fw: firmwareInfo("01.00.1500"), when: "install", answer: () => {} }; break;
     case "upload": {
-      connect(); app.screen = "working"; app.busy = "Installing"; app.op = { kind: "install", title: "Installing tinkerglass" };
-      const t = timeline(["check", "prepare", "upload", "commit", "start", "health"], now - 7000, { totalHint: 420_000 });
-      t.step = "upload"; t.stepAt = now - 2500; t.upload = { done: 260_000, total: 420_000, firstAt: now - 2400, firstDone: 20_000 };
-      app.progress = t;
+      connect(); app.screen = "working"; app.busy = t("Installing"); app.op = { kind: "install", title: t("Installing tinkerglass") };
+      const tl = timeline(["check", "prepare", "upload", "commit", "start", "health"], now - 7000, { totalHint: 420_000 });
+      tl.step = "upload"; tl.stepAt = now - 2500; tl.upload = { done: 260_000, total: 420_000, firstAt: now - 2400, firstDone: 20_000 };
+      app.progress = tl;
       break;
     }
     case "writing": {
-      connect(); app.screen = "working"; app.busy = "Installing"; app.op = { kind: "install", title: "Installing tinkerglass" };
-      const t = timeline(["check", "prepare", "upload", "commit", "start", "health"], now - 12000, { totalHint: 420_000 });
-      t.step = "commit"; t.stepAt = now - 2000; t.upload = { done: 420_000, total: 420_000, firstAt: now - 9000, firstDone: 0 };
-      t.writing = true; t.detail = "tgd: writing /vendor/tinkerglass/current"; t.detailAt = now;
-      app.progress = t;
+      connect(); app.screen = "working"; app.busy = t("Installing"); app.op = { kind: "install", title: t("Installing tinkerglass") };
+      const tl = timeline(["check", "prepare", "upload", "commit", "start", "health"], now - 12000, { totalHint: 420_000 });
+      tl.step = "commit"; tl.stepAt = now - 2000; tl.upload = { done: 420_000, total: 420_000, firstAt: now - 9000, firstDone: 0 };
+      tl.writing = true; tl.detail = "tgd: writing /vendor/tinkerglass/current"; tl.detailAt = now;
+      app.progress = tl;
       break;
     }
     case "health": {
-      connect(); app.screen = "working"; app.busy = "Updating"; app.op = { kind: "update", title: "Updating to 0.2.0" };
-      const t = timeline(["check", "prepare", "upload", "commit", "start", "health"], now - 16000, { stoppedAt: now - 12000 });
-      t.step = "health"; t.stepAt = now - 4000; t.upload = { done: 420_000, total: 420_000, firstAt: now - 12000, firstDone: 0 };
-      t.session = { phase: "starting", status: null, uiAgeMs: 4000, settleLeftMs: null }; t.sessionAt = now;
-      app.progress = t;
+      connect(); app.screen = "working"; app.busy = t("Updating"); app.op = { kind: "update", title: t("Updating to {version}", { version: "0.2.0" }) };
+      const tl = timeline(["check", "prepare", "upload", "commit", "start", "health"], now - 16000, { stoppedAt: now - 12000 });
+      tl.step = "health"; tl.stepAt = now - 4000; tl.upload = { done: 420_000, total: 420_000, firstAt: now - 12000, firstDone: 0 };
+      tl.session = { phase: "starting", status: null, uiAgeMs: 4000, settleLeftMs: null }; tl.sessionAt = now;
+      app.progress = tl;
       break;
     }
     case "settle": {
-      connect(); app.screen = "working"; app.busy = "Updating"; app.op = { kind: "update", title: "Updating to 0.2.0" };
-      const t = timeline(["check", "prepare", "upload", "commit", "start", "health"], now - 9000, { stoppedAt: now - 5000 });
-      t.step = "health"; t.stepAt = now - 1000; t.upload = { done: 420_000, total: 420_000, firstAt: now - 5000, firstDone: 0 };
-      t.session = { phase: "stopping", status: null, uiAgeMs: null, settleLeftMs: 9000 }; t.sessionAt = now;
-      app.progress = t;
+      connect(); app.screen = "working"; app.busy = t("Updating"); app.op = { kind: "update", title: t("Updating to {version}", { version: "0.2.0" }) };
+      const tl = timeline(["check", "prepare", "upload", "commit", "start", "health"], now - 9000, { stoppedAt: now - 5000 });
+      tl.step = "health"; tl.stepAt = now - 1000; tl.upload = { done: 420_000, total: 420_000, firstAt: now - 5000, firstDone: 0 };
+      tl.session = { phase: "stopping", status: null, uiAgeMs: null, settleLeftMs: 9000 }; tl.sessionAt = now;
+      app.progress = tl;
       break;
     }
     case "final": {
-      connect(); app.screen = "overview"; app.busy = "Installing"; app.finalCheck = true; app.op = { kind: "install", title: "Installing tinkerglass" };
+      connect(); app.screen = "overview"; app.busy = t("Installing"); app.finalCheck = true; app.op = { kind: "install", title: t("Installing tinkerglass") };
       app.status = status({}, true, false);
-      const t = timeline(["check", "prepare", "upload", "commit", "start", "health"], now - 24000);
-      t.step = "health"; t.stepAt = now - 12000; t.upload = { done: 420_000, total: 420_000, firstAt: now - 20000, firstDone: 0 };
-      t.session = { phase: "running", status: null, uiAgeMs: 12000, settleLeftMs: null }; t.sessionAt = now;
-      app.progress = t;
+      const tl = timeline(["check", "prepare", "upload", "commit", "start", "health"], now - 24000);
+      tl.step = "health"; tl.stepAt = now - 12000; tl.upload = { done: 420_000, total: 420_000, firstAt: now - 20000, firstDone: 0 };
+      tl.session = { phase: "running", status: null, uiAgeMs: 12000, settleLeftMs: null }; tl.sessionAt = now;
+      app.progress = tl;
       break;
     }
     case "overview": connect(); app.status = status(); app.screen = "overview"; break;
@@ -144,11 +145,11 @@ export async function demo(name: string) {
     case "boot-paused": connect(); app.status = status({ armed: true, attempts: 2, last_boot: "2026-11-23T08:12:40.000Z failed: boot start paused until `tg arm`" }, false); app.screen = "overview"; break;
     case "crash": connect(); app.status = status({ last_crash: "2026-11-23T08:12:40Z SIGSEGV in dji_glasses; suspect=pcdisplay; breadcrumb init" }, false); app.screen = "overview"; break;
     case "update": connect(); app.status = status({ version: "0.0.9", armed: true, last_boot: "2026-11-22T19:02:11.000Z bypassed: BACK at power-on" }); app.screen = "overview"; break;
-    case "error": connect(); app.status = status(); app.screen = "overview"; app.error = "The mods started, but stopped before their final check (most likely pcdisplay). The previous version is back."; break;
+    case "error": connect(); app.status = status(); app.screen = "overview"; app.error = t("The mods started, but stopped before their final check (most likely pcdisplay). The previous version is back."); break;
     case "blocked-install": connect(); app.status = null; app.screen = "install"; app.error = formatOtherModsError(DEMO_BLOCKING); break;
-    case "link-busy": connect(); app.status = status(); app.screen = "overview"; app.linkBusy = "Both link interfaces of the goggles are in use"; break;
-    case "busy": app.error = "The goggles' ADB is in use by another program; close it, then Connect again:\n" +
-      "- An adb server: run `adb kill-server` (Android Studio and scrcpy start one)\n- Another tab or window with tinkerglass"; break;
+    case "link-busy": connect(); app.status = status(); app.screen = "overview"; app.linkBusy = t("Both link interfaces of the goggles are in use"); break;
+    case "busy": app.error = t("The goggles' ADB is in use by another program; close it, then Connect again:\n" +
+      "- An adb server: run `adb kill-server` (Android Studio and scrcpy start one)\n- Another tab or window with tinkerglass"); break;
     case "disconnected": app.disconnected = true; break;
     case "mod-update": {
       // the same tinkerglass version, an older mod on the goggles

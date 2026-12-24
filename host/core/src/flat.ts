@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // Flat /vendor install plan for firmware whose selinux policy stays enforcing (Goggles N3, zv300):
 // preload libraries, programs and the boot files (rc, starter) live as flat files in /vendor (no new
 // dirs), everything else under /data/tinkerglass/current. Pure (no device access). See docs/architecture.md, "Two layouts, two backends".
@@ -94,11 +95,11 @@ export function flatIndexFiles(text: string, cfg: FlatInstallConfig): { files: M
     const data = kind === "data" && !!dest?.startsWith(`${cfg.data_current}/`);
     if (f.length !== 6 || !(data || (kind === "vendor" && /^\/vendor\/[A-Za-z0-9._-]+$/.test(dest))) ||
         !/^[0-9a-f]{64}$/.test(hash) || !/^\d+$/.test(size) || !Number.isSafeInteger(Number(size)))
-      throw new Error("invalid installed index file");
+      throw new Error(t("invalid installed index file"));
     const path = data ? dest.slice(cfg.data_current.length + 1) : source.get(dest);
     if ((path !== undefined && (!safe(path) || files.has(path))) || vendor.has(dest) ||
         files.size + vendor.size > device.limits.max_files)
-      throw new Error("invalid installed index file");
+      throw new Error(t("invalid installed index file"));
     const entry = { dest, mode, hash, size: Number(size) };
     if (path !== undefined) files.set(path, entry);
     else vendor.set(dest, entry);
@@ -157,22 +158,22 @@ export function flatAssetDest(path: string, cfg: Pick<FlatInstallConfig, "boot_s
 export async function makeFlatPlan(plan: Plan, fw: FirmwareInfo): Promise<FlatPlan> {
   const cfg = fw.flat;
   if (fw.installLayout !== "vendor_flat" || !cfg)
-    throw new Error(`${fw.platform} firmware ${fw.version ?? "unknown"} does not use the flat /vendor layout`);
+    throw new Error(t("{platform} firmware {value} does not use the flat /vendor layout", { platform: fw.platform, value: fw.version ?? "unknown" }));
   if (!cfg.vendor_prefix.startsWith("/vendor/") || cfg.vendor_prefix.slice("/vendor/".length).includes("/"))
-    throw new Error(`flat vendor_prefix must name files directly in /vendor: ${cfg.vendor_prefix}`);
+    throw new Error(t("flat vendor_prefix must name files directly in /vendor: {vendor_prefix}", { vendor_prefix: cfg.vendor_prefix }));
   for (const need of ["lib/bootstrap.so", device.files.boot_rc]) {
     if (!plan.files.some((f) => f.path === need))
-      throw new Error(`flat /vendor plan needs ${need} in the bundle; build with --platform=${fw.platform} (a zv902 bundle has no N3 boot assets)`);
+      throw new Error(t("flat /vendor plan needs {need} in the bundle; build with --platform={platform} (a zv902 bundle has no N3 boot assets)", { need: need, platform: fw.platform }));
   }
   const preloadSrc = preloadPaths(plan.index);
-  if (preloadSrc[0] !== "lib/loader.so") throw new Error("plan index does not start its preload list with lib/loader.so");
+  if (preloadSrc[0] !== "lib/loader.so") throw new Error(t("plan index does not start its preload list with lib/loader.so"));
   const preload = preloadSrc.map((src) => ({ src, dest: flatLibName(src, cfg) }));
   const seen = new Map<string, string>();
   for (const p of preload) {
     if (!p.dest.startsWith(cfg.vendor_prefix) || p.dest.slice(cfg.vendor_prefix.length).includes("/"))
-      throw new Error(`flat preload name is not a flat /vendor file: ${p.dest}`);
+      throw new Error(t("flat preload name is not a flat /vendor file: {dest}", { dest: p.dest }));
     const other = seen.get(p.dest);
-    if (other) throw new Error(`flat /vendor name collision: ${p.dest} (${other} and ${p.src})`);
+    if (other) throw new Error(t("flat /vendor name collision: {dest} ({other} and {src})", { dest: p.dest, other: other, src: p.src }));
     seen.set(p.dest, p.src);
   }
   const vendorBySrc = new Map(preload.map((p) => [p.src, p.dest]));
@@ -180,9 +181,9 @@ export async function makeFlatPlan(plan: Plan, fw: FirmwareInfo): Promise<FlatPl
     const adest = flatAssetDest(f.path, cfg);
     if (!adest) continue;
     if (!adest.startsWith(VENDOR_ROOT) || adest.slice(VENDOR_ROOT.length).includes("/") || adest.slice(VENDOR_ROOT.length).startsWith("."))
-      throw new Error(`flat boot asset is not a flat /vendor file: ${adest}`);
+      throw new Error(t("flat boot asset is not a flat /vendor file: {adest}", { adest: adest }));
     const other = seen.get(adest);
-    if (other) throw new Error(`flat /vendor name collision: ${adest} (${other} and ${f.path})`);
+    if (other) throw new Error(t("flat /vendor name collision: {adest} ({other} and {path})", { adest: adest, other: other, path: f.path }));
     seen.set(adest, f.path);
     vendorBySrc.set(f.path, adest);
   }
@@ -191,10 +192,10 @@ export async function makeFlatPlan(plan: Plan, fw: FirmwareInfo): Promise<FlatPl
   for (const f of plan.files) {
     if (f.entry.label !== "exec" || vendorBySrc.has(f.path)) continue;
     const bdest = flatBinName(f.path, cfg);
-    if (!bdest) throw new Error(`flat /vendor plan has no flat name for executable ${f.path}`);
+    if (!bdest) throw new Error(t("flat /vendor plan has no flat name for executable {path}", { path: f.path }));
     flatVendorPath(bdest);
     const other = seen.get(bdest);
-    if (other) throw new Error(`flat /vendor name collision: ${bdest} (${other} and ${f.path})`);
+    if (other) throw new Error(t("flat /vendor name collision: {bdest} ({other} and {path})", { bdest: bdest, other: other, path: f.path }));
     seen.set(bdest, f.path);
     vendorBySrc.set(f.path, bdest);
   }
@@ -211,7 +212,7 @@ export async function makeFlatPlan(plan: Plan, fw: FirmwareInfo): Promise<FlatPl
     if (f.path === device.files.tgd) files.push({ path: f.path, dest: `${cfg.data_current}/${f.path}`, data, mode: f.entry.mode, sha256, kind: "data" });
   }
   for (const p of preload) {
-    if (!plan.files.some((f) => f.path === p.src)) throw new Error(`plan has no file for preload ${p.src}`);
+    if (!plan.files.some((f) => f.path === p.src)) throw new Error(t("plan has no file for preload {src}", { src: p.src }));
   }
   const index = new TextEncoder().encode(flatIndex(plan, cfg, files, preload));
   files.push({

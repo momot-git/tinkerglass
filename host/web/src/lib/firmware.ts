@@ -2,6 +2,7 @@
 // the tested one (untested, or not known at all), however the connection came about.
 import { platformName, type FirmwareInfo } from "#core/contract.ts";
 import { installsEnforcing } from "#core/selinux.ts";
+import { t } from "#web/i18n.ts";
 
 export interface FirmwareWarning {
   title: string;
@@ -10,14 +11,13 @@ export interface FirmwareWarning {
 
 export function firmwareWarning(fw: FirmwareInfo | null, connected: boolean): FirmwareWarning | null {
   if (!connected || !fw || fw.status === "supported") return null;
+  const platform = platformName(fw.platform);
   const flat = installsEnforcing(fw)
-    ? ` Support for the ${platformName(fw.platform)} is experimental.` : "";
+    ? " " + t("Support for the {platform} is experimental.", { platform }) : "";
   return {
-    title: fw.version ? `Untested firmware ${fw.version}` : "Unknown firmware",
+    title: fw.version ? t("Untested firmware {version}", { version: fw.version }) : t("Unknown firmware"),
     body: (fw.latest
-      ? `tinkerglass is tested on firmware ${fw.latest} only. Mods may crash the goggles' menu (it comes back by itself) ` +
-        `or not work at all. Updating the goggles to ${fw.latest} with DJI Fly is the safe choice.`
-      : `tinkerglass has no fully tested firmware for the ${platformName(fw.platform)} yet. Mods may crash the goggles' menu (it comes back by itself) ` +
-        `or not work at all.`) + flat,
+      ? t("tinkerglass is tested on firmware {version} only. Mods may crash the goggles' menu (it comes back by itself) or not work at all. Updating the goggles to {version} with DJI Fly is the safe choice.", { version: fw.latest })
+      : t("tinkerglass has no fully tested firmware for the {platform} yet. Mods may crash the goggles' menu (it comes back by itself) or not work at all.", { platform })) + flat,
   };
 }

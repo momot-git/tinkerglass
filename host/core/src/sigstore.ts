@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { FULCIO_INTERMEDIATE, FULCIO_ROOT, REKOR_PUBLIC_KEY } from "./sigstore-root.ts";
 
 export interface AttestationIdentity {
@@ -55,9 +56,9 @@ const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every(
 
 export function decodeStatement(bundle: unknown): AttestationStatement {
   if (!object(bundle) || !object(bundle.dsseEnvelope) || typeof bundle.dsseEnvelope.payload !== "string")
-    throw new Error("invalid Sigstore bundle");
+    throw new Error(t("invalid Sigstore bundle"));
   const body: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(b64(bundle.dsseEnvelope.payload)));
-  if (!object(body)) throw new Error("invalid attestation statement");
+  if (!object(body)) throw new Error(t("invalid attestation statement"));
   const subjects = (Array.isArray(body.subject) ? body.subject : []).filter(object).map((subject) => ({
     ...(typeof subject.name === "string" ? { name: subject.name } : {}),
     ...(object(subject.digest) && typeof subject.digest.sha256 === "string" ? { sha256: subject.digest.sha256 } : {}),
@@ -75,15 +76,15 @@ interface Der { tag: number; start: number; end: number; raw: Uint8Array; value:
 function der(buf: Uint8Array, offset = 0): Der {
   const tag = buf[offset];
   let length = buf[offset + 1], start = offset + 2;
-  if (length === undefined) throw new Error("truncated DER");
+  if (length === undefined) throw new Error(t("truncated DER"));
   if (length & 0x80) {
     const count = length & 0x7f;
-    if (count === 0 || count > 4) throw new Error("unsupported DER length");
+    if (count === 0 || count > 4) throw new Error(t("unsupported DER length"));
     length = 0;
     for (let i = 0; i < count; i++) length = length * 256 + buf[start++];
   }
   const end = start + length;
-  if (end > buf.length) throw new Error("truncated DER");
+  if (end > buf.length) throw new Error(t("truncated DER"));
   return { tag, start, end, raw: buf.subarray(offset, end), value: buf.subarray(start, end) };
 }
 
@@ -111,7 +112,7 @@ function oid(node: Der): string {
 function time(node: Der): Date {
   const s = new TextDecoder().decode(node.value);
   const m = node.tag === 0x17 ? /^(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)Z$/.exec(s) : /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)Z$/.exec(s);
-  if (!m) throw new Error("invalid certificate time");
+  if (!m) throw new Error(t("invalid certificate time"));
   const year = node.tag === 0x17 ? (Number(m[1]) >= 50 ? 1900 : 2000) + Number(m[1]) : Number(m[1]);
   return new Date(Date.UTC(year, Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6])));
 }
@@ -129,14 +130,14 @@ interface Certificate {
 
 function certificate(bytes: Uint8Array): Certificate {
   const cert = children(der(bytes));
-  if (cert.length !== 3) throw new Error("invalid certificate");
+  if (cert.length !== 3) throw new Error(t("invalid certificate"));
   const tbs = children(cert[0]);
   const at = tbs[0].tag === 0xa0 ? 1 : 0;
   const algorithm = HASHES[oid(children(cert[1])[0])];
   const validity = children(tbs[at + 3]);
   const spki = tbs[at + 5];
   const curve = CURVES[oid(children(children(spki)[0])[1])];
-  if (!algorithm || !curve) throw new Error("unsupported certificate algorithm");
+  if (!algorithm || !curve) throw new Error(t("unsupported certificate algorithm"));
   const extensions = new Map<string, Uint8Array>();
   const ext = tbs.find((node) => node.tag === 0xa3);
   if (ext) for (const item of children(children(ext)[0])) {
@@ -155,7 +156,7 @@ function rawSignature(sig: Uint8Array, size: number): Uint8Array {
   for (const [i, part] of [r, s].entries()) {
     let value = part.value;
     while (value.length > size && value[0] === 0) value = value.subarray(1);
-    if (value.length > size) throw new Error("invalid ECDSA signature");
+    if (value.length > size) throw new Error(t("invalid ECDSA signature"));
     out.set(value, i * size + size - value.length);
   }
   return out;
@@ -210,56 +211,56 @@ const repoKey = (url: string | undefined) => url?.toLowerCase().replace(/\/$/, "
 
 function mismatch(identity: AttestationIdentity, expect: AttestationExpectation): string | undefined {
   if (expect.issuer !== undefined && identity.issuer !== expect.issuer)
-    return `signed through ${identity.issuer ?? "an unknown identity provider"}, expected ${expect.issuer}`;
+    return t("signed through {value}, expected {issuer}", { value: identity.issuer ?? "an unknown identity provider", issuer: expect.issuer });
   if (expect.repository !== undefined && repoKey(identity.repository) !== repoKey(expect.repository))
-    return `signed for ${identity.repository ?? "an unknown repository"}, not ${expect.repository}`;
+    return t("signed for {value}, not {repository}", { value: identity.repository ?? "an unknown repository", repository: expect.repository });
   if (expect.ref !== undefined && identity.ref !== expect.ref)
-    return `signed for ${identity.ref ?? "an unknown ref"}, not ${expect.ref}`;
+    return t("signed for {value}, not {ref}", { value: identity.ref ?? "an unknown ref", ref: expect.ref });
   return undefined;
 }
 
 async function verify(bundle: unknown, digest: string): Promise<AttestationVerdict> {
-  if (!object(bundle) || !object(bundle.verificationMaterial) || !object(bundle.dsseEnvelope)) throw new Error("invalid Sigstore bundle");
+  if (!object(bundle) || !object(bundle.verificationMaterial) || !object(bundle.dsseEnvelope)) throw new Error(t("invalid Sigstore bundle"));
   const material = bundle.verificationMaterial, envelope = bundle.dsseEnvelope;
   const chain = object(material.x509CertificateChain) && Array.isArray(material.x509CertificateChain.certificates)
     ? material.x509CertificateChain.certificates : undefined;
   const leafRaw = object(material.certificate) ? material.certificate.rawBytes : object(chain?.[0]) ? chain[0].rawBytes : undefined;
-  if (typeof leafRaw !== "string") throw new Error("bundle has no signing certificate (public-key bundles are not supported)");
-  if (!statementHasDigest(decodeStatement(bundle), digest)) throw new Error("attestation does not cover this archive");
+  if (typeof leafRaw !== "string") throw new Error(t("bundle has no signing certificate (public-key bundles are not supported)"));
+  if (!statementHasDigest(decodeStatement(bundle), digest)) throw new Error(t("attestation does not cover this archive"));
   const leaf = certificate(b64(leafRaw));
   const intermediate = certificate(INTERMEDIATE), root = certificate(ROOT);
-  if (!await verifiedBy(leaf, intermediate)) throw new Error("certificate was not issued by the Sigstore public-good CA");
-  if (!await verifiedBy(intermediate, root) || !await verifiedBy(root, root)) throw new Error("Sigstore trust root mismatch");
+  if (!await verifiedBy(leaf, intermediate)) throw new Error(t("certificate was not issued by the Sigstore public-good CA"));
+  if (!await verifiedBy(intermediate, root) || !await verifiedBy(root, root)) throw new Error(t("Sigstore trust root mismatch"));
 
   const payloadType = envelope.payloadType, payload = envelope.payload, signatures = envelope.signatures;
   if (typeof payloadType !== "string" || typeof payload !== "string" || !Array.isArray(signatures) || !object(signatures[0]) ||
-      typeof signatures[0].sig !== "string") throw new Error("invalid DSSE envelope");
+      typeof signatures[0].sig !== "string") throw new Error(t("invalid DSSE envelope"));
   const payloadBytes = b64(payload);
   const pae = new Uint8Array([
     ...text.encode(`DSSEv1 ${text.encode(payloadType).length} ${payloadType} ${payloadBytes.length} `), ...payloadBytes,
   ]);
-  if (!await verifySignature(leaf.spki, leaf.curve, leaf.curve.size === 32 ? "SHA-256" : "SHA-384", b64(signatures[0].sig), pae)) throw new Error("signature does not match the certificate");
+  if (!await verifySignature(leaf.spki, leaf.curve, leaf.curve.size === 32 ? "SHA-256" : "SHA-384", b64(signatures[0].sig), pae)) throw new Error(t("signature does not match the certificate"));
 
   const entries = material.tlogEntries;
   const entry = Array.isArray(entries) ? entries[0] : undefined;
   if (!object(entry) || !object(entry.logId) || typeof entry.logId.keyId !== "string" || typeof entry.canonicalizedBody !== "string" ||
       !object(entry.inclusionPromise) || typeof entry.inclusionPromise.signedEntryTimestamp !== "string")
-    throw new Error("no verifiable transparency log entry (only Rekor v1 signed entry timestamps are supported)");
+    throw new Error(t("no verifiable transparency log entry (only Rekor v1 signed entry timestamps are supported)"));
   const rekor = b64(REKOR_PUBLIC_KEY);
-  if (!same(b64(entry.logId.keyId), await sha256(rekor))) throw new Error("transparency log is not the Sigstore public-good Rekor");
+  if (!same(b64(entry.logId.keyId), await sha256(rekor))) throw new Error(t("transparency log is not the Sigstore public-good Rekor"));
   const integrated = Number(entry.integratedTime), index = Number(entry.logIndex);
-  if (!Number.isSafeInteger(integrated) || !Number.isSafeInteger(index)) throw new Error("invalid transparency log entry");
+  if (!Number.isSafeInteger(integrated) || !Number.isSafeInteger(index)) throw new Error(t("invalid transparency log entry"));
   const set = text.encode(`{"body":${JSON.stringify(entry.canonicalizedBody)},"integratedTime":${integrated},"logID":"${hex(b64(entry.logId.keyId))}","logIndex":${index}}`);
   if (!await verifySignature(rekor, CURVES["1.2.840.10045.3.1.7"], "SHA-256", b64(entry.inclusionPromise.signedEntryTimestamp), set))
-    throw new Error("transparency log entry signature is invalid");
+    throw new Error(t("transparency log entry signature is invalid"));
   const logged: unknown = JSON.parse(new TextDecoder().decode(b64(entry.canonicalizedBody)));
   const spec = object(logged) && logged.kind === "dsse" && object(logged.spec) ? logged.spec : undefined;
   if (!spec || !object(spec.payloadHash) || spec.payloadHash.value !== hex(await sha256(payloadBytes)))
-    throw new Error("transparency log entry does not match the attestation");
+    throw new Error(t("transparency log entry does not match the attestation"));
 
   const signedAt = new Date(integrated * 1000);
   for (const cert of [leaf, intermediate, root])
-    if (signedAt < cert.notBefore || signedAt > cert.notAfter) throw new Error("certificate was not valid when the entry was logged");
+    if (signedAt < cert.notBefore || signedAt > cert.notAfter) throw new Error(t("certificate was not valid when the entry was logged"));
   return { verified: true, identity: identity(leaf), signedAt, logIndex: index };
 }
 

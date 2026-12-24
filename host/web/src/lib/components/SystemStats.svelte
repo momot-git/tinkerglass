@@ -2,6 +2,7 @@
   // Memory (RAM) and per-partition storage of the goggles, compact, with tinkerglass' share as a
   // part of its own; read-only (/proc/meminfo, df, du), by the overview.
   import { formatKb, sdCard, storagePurpose, type SystemInfo } from "#core/sysinfo.ts";
+  import { t } from "#web/i18n.svelte.ts";
 
   let { info }: { info: SystemInfo | null } = $props();
 
@@ -11,28 +12,28 @@
     const out: Row[] = [];
     const m = info.memory, own = info.own ?? {};
     if (m)
-      out.push({ label: "RAM", used: m.totalKb - m.availableKb, total: m.totalKb, own: 0, purpose: "",
-        detail: `${formatKb(m.availableKb)} available of ${formatKb(m.totalKb)}` });
+      out.push({ label: t("RAM"), used: m.totalKb - m.availableKb, total: m.totalKb, own: 0, purpose: "",
+        detail: t("{available} available of {total}", { available: formatKb(m.availableKb), total: formatKb(m.totalKb) }) });
     const sd = sdCard(info.disks);
     for (const d of info.disks)
-      out.push({ label: d === sd ? "SD card" : d.mount, used: d.usedKb, total: d.totalKb, own: own[d.mount] ?? 0,
-        purpose: d === sd ? "Recordings and media" : storagePurpose(d.mount), fixed: d.mount === "/system",
-        detail: `${formatKb(d.freeKb)} free of ${formatKb(d.totalKb)}` });
+      out.push({ label: d === sd ? t("SD card") : d.mount, used: d.usedKb, total: d.totalKb, own: own[d.mount] ?? 0,
+        purpose: d === sd ? t("Recordings and media") : t(storagePurpose(d.mount)), fixed: d.mount === "/system",
+        detail: t("{free} free of {total}", { free: formatKb(d.freeKb), total: formatKb(d.totalKb) }) });
     return out;
   });
 </script>
 
 {#if rows.length}
   <div class="card sys">
-    <h3>Memory and storage</h3>
+    <h3>{t("Memory and storage")}</h3>
     <div class="rows small">
       {#each rows as r (r.label)}
         {@const pct = Math.min(100, Math.round((r.used / r.total) * 100))}
         {@const own = Math.min(r.own, r.used)}
         <div class="name mono">{r.label}</div>
         <div class="bar" class:warn={pct >= 80 && !r.fixed} class:bad={pct >= 95 && !r.fixed} role="meter" aria-label={r.label} aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}>
-          {#if own}<span class="own" style:width="{(own / r.total) * 100}%" title="tinkerglass: {formatKb(own)}"></span>{/if}
-          <span style:width="{((r.used - own) / r.total) * 100}%" title="{own ? "Everything else" : "In use"}: {formatKb(r.used - own)}"></span>
+          {#if own}<span class="own" style:width="{(own / r.total) * 100}%" title={t("tinkerglass: {size}", { size: formatKb(own) })}></span>{/if}
+          <span style:width="{((r.used - own) / r.total) * 100}%" title={own ? t("Everything else: {size}", { size: formatKb(r.used - own) }) : t("In use: {size}", { size: formatKb(r.used - own) })}></span>
         </div>
         <div class="muted">{pct}% · {r.detail}</div>
         {#if own || r.purpose}

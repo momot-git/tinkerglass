@@ -16,6 +16,8 @@
 //
 // Pure logic (no browser objects), so it runs under node's test runner; the probe is passed in.
 
+import { t } from "./text.ts";
+
 export type CodecPref = "auto" | "h264" | "hevc";
 export type AccelPref = "auto" | "hardware" | "software";
 export type Codec = "h264" | "hevc";
@@ -140,23 +142,22 @@ export async function select(w: Want, probe: Probe): Promise<Selection> {
 }
 
 /** "H.265 hardware" */
-export const pairName = (codec: Codec, accel: Accel) => `${codecName(codec)} ${accel}`;
+export const pairName = (codec: Codec, accel: Accel) => `${codecName(codec)} ${t(accel)}`;
 
 /** Why nothing can be used, worded as what the browser did not confirm (it may still work). */
 export function refusal(w: Want, refused: [Codec, Accel][]): string {
   const what = refused.map(([c, a]) => pairName(c, a)).join(", ");
   const size = `${w.width}x${w.height}`;
   if (w.codec === "auto" && w.accel === "auto")
-    return `this browser did not confirm any encoder for ${size} (tried ${what}); use eyepiece-pc`;
-  return `this browser did not confirm ${what} encoding for ${size} (also tried lower frame-rate hints ` +
-    `and both rate-control modes); choose Auto or another codec/encoder, or use eyepiece-pc`;
+    return t("this browser did not confirm any encoder for {size} (tried {what}); use eyepiece-pc", { size, what });
+  return t("this browser did not confirm {what} encoding for {size} (also tried lower frame-rate hints and both rate-control modes); choose Auto or another codec/encoder, or use eyepiece-pc", { what, size });
 }
 
 /** One line for the panel: what will be (or is) used. */
 export function describe(c: Candidate, w: Pick<Want, "fps" | "codec" | "accel">): string {
   const parts = [`${pairName(c.codec, c.accel)}`, c.config.codec,
     c.bitrateMode === "constant" ? "CBR" : "VBR"];
-  if (c.framerate < w.fps) parts.push(`rate hint ${c.framerate} fps (the browser's limit for it; frames still go at the capture rate)`);
-  const auto = [w.codec === "auto" ? "codec" : "", w.accel === "auto" ? "encoder" : ""].filter(Boolean).join(" and ");
-  return parts.join(", ") + (auto ? ` (Auto picked the ${auto})` : "");
+  if (c.framerate < w.fps) parts.push(t("rate hint {fps} fps (the browser's limit for it; frames still go at the capture rate)", { fps: c.framerate }));
+  const auto = [w.codec === "auto" ? t("codec") : "", w.accel === "auto" ? t("encoder") : ""].filter(Boolean).join(t(" and "));
+  return parts.join(", ") + (auto ? ` (${t("Auto picked the {what}", { what: auto })})` : "");
 }

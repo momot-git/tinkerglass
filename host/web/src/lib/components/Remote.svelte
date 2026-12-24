@@ -4,6 +4,7 @@
   // `tg dev snap` / `tg dev key` (host core), so what works here works for agents.
   import { onDestroy } from "svelte";
   import { app } from "#web/app.svelte.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import { pressKeys, type KeyName } from "#core/input.ts";
   import { screenshot, type Shot } from "#core/screen.ts";
 
@@ -96,7 +97,7 @@
 
 <div class="remote">
   <div class="frame" bind:this={frame}>
-    <button class="screen" onclick={() => refresh()} aria-label="Goggles screen: click to refresh; then arrows, Enter = press, Backspace = back">
+    <button class="screen" onclick={() => refresh()} aria-label={t("Goggles screen: click to refresh; then arrows, Enter = press, Backspace = back")}>
       <canvas bind:this={canvas} width="960" height="540" class:dim={!!note}></canvas>
     </button>
 
@@ -104,39 +105,39 @@
       <div class="empty">
         <p>{note}</p>
         <div class="row">
-          <button onclick={() => refresh()}>Try again</button>
-          {#if !app.status?.session.running}<button class="primary" onclick={app.restart} disabled={!!app.busy}>Start the mods</button>{/if}
+          <button onclick={() => refresh()}>{t("Try again")}</button>
+          {#if !app.status?.session.running}<button class="primary" onclick={app.restart} disabled={!!app.busy}>{t("Start the mods")}</button>{/if}
         </div>
       </div>
     {/if}
 
     <div class="bar">
-      <button class="chip" class:on={live} onclick={toggleLive} aria-pressed={live} title="Refresh about once a second">
-        <span class="dot" class:pulse={live}></span>{live ? "Live" : "Paused"}
+      <button class="chip" class:on={live} onclick={toggleLive} aria-pressed={live} title={t("Refresh about once a second")}>
+        <span class="dot" class:pulse={live}></span>{live ? t("Live") : t("Paused")}
       </button>
-      <button class="chip" onclick={() => refresh()} disabled={busy} title="Refresh now" aria-label="Refresh">
+      <button class="chip" onclick={() => refresh()} disabled={busy} title={t("Refresh now")} aria-label={t("Refresh")}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
       </button>
-      <button class="chip" onclick={save} title="Save a full-size PNG" aria-label="Save PNG">
+      <button class="chip" onclick={save} title={t("Save a full-size PNG")} aria-label={t("Save PNG")}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" /></svg>
       </button>
       {#if age}<span class="meta">{age}</span>{/if}
     </div>
 
     <div class="controls">
-      <button class="back" class:hit={pressed === "BACK"} onclick={() => press("BACK")} aria-label="Back" title="Back (Backspace)">
+      <button class="back" class:hit={pressed === "BACK"} onclick={() => press("BACK")} aria-label={t("Back")} title={t("Back (Backspace)")}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
       </button>
-      <div class="pad" aria-label="Joystick">
-        <button class="dir up" class:hit={pressed === "UP"} onclick={() => press("UP")} aria-label="Up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg></button>
-        <button class="dir right" class:hit={pressed === "RIGHT"} onclick={() => press("RIGHT")} aria-label="Right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></button>
-        <button class="dir down" class:hit={pressed === "DOWN"} onclick={() => press("DOWN")} aria-label="Down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
-        <button class="dir left" class:hit={pressed === "LEFT"} onclick={() => press("LEFT")} aria-label="Left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></button>
-        <button class="ok" class:hit={pressed === "OK"} onclick={() => press("OK")} aria-label="Press (OK)" title="Press (Enter)"></button>
+      <div class="pad" aria-label={t("Joystick")}>
+        <button class="dir up" class:hit={pressed === "UP"} onclick={() => press("UP")} aria-label={t("Up")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg></button>
+        <button class="dir right" class:hit={pressed === "RIGHT"} onclick={() => press("RIGHT")} aria-label={t("Right")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></button>
+        <button class="dir down" class:hit={pressed === "DOWN"} onclick={() => press("DOWN")} aria-label={t("Down")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+        <button class="dir left" class:hit={pressed === "LEFT"} onclick={() => press("LEFT")} aria-label={t("Left")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></button>
+        <button class="ok" class:hit={pressed === "OK"} onclick={() => press("OK")} aria-label={t("Press (OK)")} title={t("Press (Enter)")}></button>
       </div>
     </div>
   </div>
-  <p class="small muted">The goggles' menu layer as the UI draws it (the video plane is not captured). Click into the picture to use the keyboard: arrows, Enter = press, Backspace = back. Agents use the same calls: <code>tg dev key DOWN OK --snap=ui.png</code>.</p>
+  <p class="small muted">{t("The goggles' menu layer as the UI draws it (the video plane is not captured). Click into the picture to use the keyboard: arrows, Enter = press, Backspace = back. Agents use the same calls:")} <code>tg dev key DOWN OK --snap=ui.png</code>{t(".")}</p>
 </div>
 
 <style>

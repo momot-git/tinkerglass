@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // Read-only detection of other modding frameworks and leftover shims on the goggles.
 // Shared by install refusal (versioned and flat backends), `tg doctor`, and diagnostics.
 // Works over any Device (plain ADB or LinkDevice) under enforcing or permissive SELinux.
@@ -50,11 +51,7 @@ export class OtherModInstalledError extends Error {
 
 export function formatOtherModsError(findings: ModFinding[]): string {
   const lines = findings.map((f) => `- [${f.mod}] ${f.path} (${f.kind}): ${f.detail}`);
-  return (
-    "Refusing to install: another mod or leftover shim was detected on the goggles. " +
-    "Remove it completely using the uninstaller of the tool you originally used before installing tinkerglass:\n" +
-    lines.join("\n")
-  );
+  return t("Refusing to install: another mod or leftover shim was detected on the goggles. Remove it completely using the uninstaller of the tool you originally used before installing tinkerglass:\n{lines}", { lines: lines.join("\n") });
 }
 
 const CACHE_CMD_PATH = `${device.paths.cache_dir}/${device.files.cache_block}`;
@@ -212,7 +209,7 @@ export function analyzeOtherModsProbe(input: OtherModsProbeInput): OtherModsRepo
   const present = new Set(input.knownPaths);
   for (const rule of KNOWN_PATH_RULES) {
     if (present.has(rule.path)) {
-      add({ mod: rule.mod, severity: rule.severity, kind: rule.kind, path: rule.path, detail: rule.detail });
+      add({ mod: rule.mod, severity: rule.severity, kind: rule.kind, path: rule.path, detail: t(rule.detail) });
     }
   }
 
@@ -236,7 +233,7 @@ export function analyzeOtherModsProbe(input: OtherModsProbeInput): OtherModsRepo
       severity: "blocking",
       kind: "file",
       path: `/vendor/etc/init/${name}`,
-      detail: isNatartos ? "natartos persistent ADB init script" : "unexpected init script in /vendor/etc/init",
+      detail: isNatartos ? t("natartos persistent ADB init script") : t("unexpected init script in /vendor/etc/init"),
     });
   }
 
@@ -286,7 +283,7 @@ export function analyzeOtherModsProbe(input: OtherModsProbeInput): OtherModsRepo
   } else if (input.gpsBytes && input.gpsBytes.length > 0) {
     const marker = scanAsciiMarkers(input.gpsBytes);
     if (marker) {
-      add({ mod: "other mod", severity: "blocking", kind: "shim", path: GPS_SHIM_PATH, detail: `contains shim marker "${marker}"` });
+      add({ mod: "other mod", severity: "blocking", kind: "shim", path: GPS_SHIM_PATH, detail: t("contains shim marker \"{marker}\"", { marker: marker }) });
     }
   }
 
@@ -361,7 +358,7 @@ export async function detectOtherMods(dev: Device): Promise<OtherModsReport> {
   const res = await dev.sh(OTHER_MODS_PROBE_SH);
   const s = splitSections(res.out);
   if (res.code !== 0 || REQUIRED_SECTIONS.some((k) => !(k in s))) {
-    throw new Error(`could not inspect goggles for other mods (exit ${res.code})`);
+    throw new Error(t("could not inspect goggles for other mods (exit {code})", { code: res.code }));
   }
   const gpsStatus = cleanLines(s.GPS_STATUS ?? "");
   let gpsBytes: Uint8Array | null = null;

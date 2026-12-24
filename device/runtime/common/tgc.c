@@ -833,3 +833,85 @@ int tgc_cfg_set(const char *mod, int count, const char *const *keys, const char 
     return rc;
 }
 
+/* ---- i18n ---------------------------------------------------------------------------------
+ * The language is the core.settings "language" value, read straight from its config file (the
+ * generic config API would parse the whole schema for every UI label). Cached and rechecked
+ * with stat() at most once a second, so a process that outlives the settings app picks the
+ * change up without a syscall per redrawn label. */
+#include "tgc_i18n.inc"
+
+static int g_i18n_lang = -1;
+static int g_i18n_stat;
+static int64_t g_i18n_checked;      /* tgc_mono_ms() of the last stat(); a frame redraws many labels */
+static dev_t g_i18n_dev;
+static ino_t g_i18n_ino;
+static off_t g_i18n_size;
+static time_t g_i18n_mtime;
+
+void tgc_lang_reload(void) { g_i18n_lang = -1; g_i18n_checked = 0; }
+
+int tgc_lang(void) {
+    if (g_i18n_lang >= 0) {
+        int64_t now = tgc_mono_ms();
+        if (now >= g_i18n_checked && now - g_i18n_checked < 1000) return g_i18n_lang;
+        g_i18n_checked = now;
+    }
+    char p[TGC_PATH_MAX];
+    tgc_join(p, sizeof p, TG_PATH_CONFIG, "core.settings.conf");
+    struct stat st;
+    int have = stat(p, &st) == 0;
+    if (g_i18n_lang >= 0) {
+        if (!have && !g_i18n_stat) return g_i18n_lang;
+        if (have && g_i18n_stat && st.st_dev == g_i18n_dev && st.st_ino == g_i18n_ino && st.st_size == g_i18n_size &&
+            st.st_mtime == g_i18n_mtime)
+            return g_i18n_lang;
+    }
+    g_i18n_checked = tgc_mono_ms();
+    int lang = TGC_LANG_EN;
+    char buf[512];
+    if (have && tgc_read(p, buf, sizeof buf) >= 0) {
+        for (const char *l = buf; l && *l;) {
+            if (!strncmp(l, "language=", 9)) {
+                const char *v = l + 9;
+                size_t n = strcspn(v, "\n\r");
+                if (n == 2 && !memcmp(v, "zh", 2)) lang = TGC_LANG_ZH;
+                break;
+            }
+            l = strchr(l, '\n');
+            if (l) l++;
+        }
+    }
+    g_i18n_lang = lang;
+    g_i18n_stat = have;
+    g_i18n_checked = tgc_mono_ms();
+    if (have) {
+        g_i18n_dev = st.st_dev; g_i18n_ino = st.st_ino; g_i18n_size = st.st_size; g_i18n_mtime = st.st_mtime;
+    }
+    return lang;
+}
+
+static const char *tr_raw(const char *key) {
+    if (tgc_lang() != TGC_LANG_ZH) return key;
+    for (size_t i = 0; i < sizeof tgc_i18n_table / sizeof tgc_i18n_table[0]; i++)
+        if (!strcmp(tgc_i18n_table[i].en, key)) return tgc_i18n_table[i].zh;
+    return key;
+}
+
+const char *tgc_tr(const char *key) {
+    if (!key) return "";
+    if (strchr(key, '%')) return key;   /* a template is only translated through tgc_tr_fmt */
+    return tr_raw(key);
+}
+
+const char *tgc_tr_fmt(const char *key, ...) {
+    enum { SLOTS = 4, SIZE = 384 };
+    static char bufs[SLOTS][SIZE];
+    static unsigned slot;
+    char *b = bufs[slot++ % SLOTS];
+    va_list ap;
+    va_start(ap, key);
+    vsnprintf(b, SIZE, tr_raw(key), ap);   /* a translation may drop trailing arguments, never reorder them */
+    va_end(ap);
+    return b;
+}
+

@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { sha256Hex, type Bundle, type BundleMod, type FileEntry } from "../bundle.ts";
 import { device, targetPlatform } from "../contract.ts";
 import type { GitHubRelease } from "../github-mod.ts";
@@ -65,14 +66,14 @@ async function resolveRequestedMods(
       ? { id: request.id, ...(request.tag ? { tag: request.tag } : {}),
         ...(request.sha256 ? { sha256: request.sha256 } : {}) }
       : undefined;
-    if (!sameModSource(modSource(source.url), source)) throw new Error("invalid requested repository");
+    if (!sameModSource(modSource(source.url), source)) throw new Error(t("invalid requested repository"));
     if (selection && (!/^[a-z][a-z0-9_]{1,31}$/.test(selection.id) ||
         (selection.tag !== undefined || selection.sha256 !== undefined) &&
           (!selection.tag || !/^v?\d[0-9A-Za-z.+-]{0,63}$/.test(selection.tag) ||
             !selection.sha256 || !/^[0-9a-f]{64}$/.test(selection.sha256))))
-      throw new Error("invalid marketplace mod selection");
+      throw new Error(t("invalid marketplace mod selection"));
     const key = `${source.url}\0${selection?.id ?? ""}`;
-    if (keys.has(key)) throw new Error(`duplicate requested mod ${selection?.id ?? source.url}`);
+    if (keys.has(key)) throw new Error(t("duplicate requested mod {value}", { value: selection?.id ?? source.url }));
     keys.add(key);
     return { source, selection };
   });
@@ -81,23 +82,23 @@ async function resolveRequestedMods(
     let release: GitHubRelease | null;
     try { release = await readLatest(source, selection); }
     catch (error) {
-      throw new Error(`cannot resolve ${source.url}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      throw new Error(t("cannot resolve {url}: {value}", { url: source.url, value: error instanceof Error ? error.message : String(error) }), { cause: error });
     }
     if (!release) continue;
     if (!sameModSource(release.source, source))
-      throw new Error(`resolved source changed for ${source.url}; select the new source explicitly`);
+      throw new Error(t("resolved source changed for {url}; select the new source explicitly", { url: source.url }));
     const verified = trustedReleases?.has(release)
       ? release
       : await verifyModReleaseIdentity(source, releaseIdentity(release), release.archive);
     if (selection && (verified.mod.meta.manifest.id !== selection.id ||
         selection.tag !== undefined && verified.tag !== selection.tag ||
         selection.sha256 !== undefined && verified.digest !== selection.sha256))
-      throw new Error(`${selection.id}: selected marketplace variant changed`);
+      throw new Error(t("{id}: selected marketplace variant changed", { id: selection.id }));
     trustedReleases?.delete(release);
     const id = verified.mod.meta.manifest.id;
-    if (prerelease(verified.mod.meta.manifest.version)) throw new Error(`${id}: latest release is a prerelease`);
+    if (prerelease(verified.mod.meta.manifest.version)) throw new Error(t("{id}: latest release is a prerelease", { id: id }));
     const other = requested.get(id);
-    if (other) throw new Error(`mod id ${id} is provided by both ${other.source.url} and ${source.url}`);
+    if (other) throw new Error(t("mod id {id} is provided by both {url} and {url2}", { id: id, url: other.source.url, url2: source.url }));
     requested.set(id, verified);
   }
   return requested;
@@ -119,14 +120,14 @@ function installedIdentity(mod: InstalledMod): NonNullable<MarketplaceChange["fr
 
 function validatePlatform(platform: Bundle): void {
   if (platform.meta.mods.some((mod) => !isCore(mod.manifest.id)))
-    throw new Error("marketplace requires a core-only platform bundle");
+    throw new Error(t("marketplace requires a core-only platform bundle"));
   for (const [path, mode, label] of [
     [device.files.tgd, "0755", "exec"], [device.files.usbd, "0755", "exec"],
     [device.files.loader, "0644", "lib"], [device.files.boot_rc, "0644", "file"],
   ]) {
     const matches = platform.meta.runtime.files.filter((file) => file.path === path);
     if (matches.length !== 1 || matches[0].mode !== mode || matches[0].label !== label || !platform.files.has(path))
-      throw new Error(`platform bundle lacks valid ${path}`);
+      throw new Error(t("platform bundle lacks valid {path}", { path: path }));
   }
 }
 
@@ -139,7 +140,7 @@ export function localPlatformBundle(localBundle: Bundle): Bundle {
     meta: { ...localBundle.meta, mods: core },
     files: new Map(platformFiles.map((file) => {
       const data = localBundle.files.get(file.path);
-      if (!data) throw new Error(`bundle lacks ${file.path}`);
+      if (!data) throw new Error(t("bundle lacks {path}", { path: file.path }));
       return [file.path, data];
     })),
   };
@@ -150,10 +151,10 @@ export async function localBuildRelease(bundle: Bundle, mod: BundleMod): Promise
   const metadataPath = `mods/${id}/${device.files.mod_release}`;
   const metadata = bundle.files.get(metadataPath);
   if (!metadata) {
-    if (mod.manifest.web?.panel) throw new Error(`${id}: local panel not built; rebuild the local bundle`);
+    if (mod.manifest.web?.panel) throw new Error(t("{id}: local panel not built; rebuild the local bundle", { id: id }));
     const native = new Map(mod.files.map((file) => {
       const bytes = bundle.files.get(file.path);
-      if (!bytes) throw new Error(`bundle lacks ${file.path}`);
+      if (!bytes) throw new Error(t("bundle lacks {path}", { path: file.path }));
       return [file.path, bytes];
     }));
     const archive = writeModRelease({ schema: 1, sdk: device.sdk, manifest: mod.manifest, files: mod.files }, native);
@@ -163,34 +164,34 @@ export async function localBuildRelease(bundle: Bundle, mod: BundleMod): Promise
   if (!value || typeof value !== "object" || Array.isArray(value) || !("local" in value) || value.local !== true ||
       !("schema" in value) || value.schema !== 1 || !("sha256" in value) || typeof value.sha256 !== "string" ||
       !("mod" in value) || !value.mod || typeof value.mod !== "object" || Array.isArray(value.mod))
-    throw new Error(`${id}: invalid local panel metadata`);
+    throw new Error(t("{id}: invalid local panel metadata", { id: id }));
   const meta = value.mod as ModReleaseMeta;
   if (!Array.isArray(meta.files) || (meta.panel && !Array.isArray(meta.panel.files)))
-    throw new Error(`${id}: invalid local panel metadata`);
+    throw new Error(t("{id}: invalid local panel metadata", { id: id }));
   const native = new Map<string, Uint8Array>();
   const panel = new Map<string, Uint8Array>();
   const images = new Map<string, Uint8Array>();
   for (const file of meta.files) {
-    if (!file || typeof file.path !== "string") throw new Error(`${id}: invalid local file`);
+    if (!file || typeof file.path !== "string") throw new Error(t("{id}: invalid local file", { id: id }));
     const bytes = bundle.files.get(file.path);
-    if (!bytes) throw new Error(`bundle lacks ${file.path}`);
+    if (!bytes) throw new Error(t("bundle lacks {path}", { path: file.path }));
     native.set(file.path, bytes);
   }
   for (const file of meta.panel?.files ?? []) {
-    if (!file || typeof file.path !== "string") throw new Error(`${id}: invalid local panel file`);
+    if (!file || typeof file.path !== "string") throw new Error(t("{id}: invalid local panel file", { id: id }));
     const bytes = bundle.files.get(`mods/${id}/${device.files.mod_panel}/${file.path}`);
-    if (!bytes) throw new Error(`bundle lacks panel file ${file.path}`);
+    if (!bytes) throw new Error(t("bundle lacks panel file {path}", { path: file.path }));
     panel.set(file.path, bytes);
   }
   for (const image of mod.manifest.images ?? []) {
     const bytes = bundle.files.get(`mods/${id}/${device.files.mod_images}/${image}`);
-    if (!bytes) throw new Error(`bundle lacks image ${image}`);
+    if (!bytes) throw new Error(t("bundle lacks image {image}", { image: image }));
     images.set(image, bytes);
   }
   const archive = writeModRelease(meta, native, panel, images);
   const release = await readModRelease(archive);
   if (await sha256Hex(archive) !== value.sha256 || JSON.stringify(release.meta.manifest) !== JSON.stringify(mod.manifest))
-    throw new Error(`${id}: local panel release identity mismatch`);
+    throw new Error(t("{id}: local panel release identity mismatch", { id: id }));
   const expected: FileEntry[] = [
     ...release.meta.files,
     ...(release.meta.panel?.files ?? []).map((file): FileEntry => ({
@@ -204,7 +205,7 @@ export async function localBuildRelease(bundle: Bundle, mod: BundleMod): Promise
   ];
   const sorted = (files: FileEntry[]) => [...files].sort((a, b) => a.path.localeCompare(b.path));
   if (stableJson(sorted(expected)) !== stableJson(sorted(mod.files)))
-    throw new Error(`${id}: local bundle files do not match panel release`);
+    throw new Error(t("{id}: local bundle files do not match panel release", { id: id }));
   return { sha256: value.sha256, mod: release };
 }
 
@@ -222,17 +223,17 @@ export async function planLocalMods(
   },
   devicePlatform: string = targetPlatform(),
 ): Promise<LocalPlan> {
-  if (localBundle.source !== "local") throw new Error("local development requires a local bundle");
+  if (localBundle.source !== "local") throw new Error(t("local development requires a local bundle"));
   const selected = new Set(localIds);
-  if (!selected.size || selected.size !== localIds.length) throw new Error("select distinct local mods");
+  if (!selected.size || selected.size !== localIds.length) throw new Error(t("select distinct local mods"));
   const local = localBundle.meta.mods.filter((mod) => selected.has(mod.manifest.id));
   if (local.length !== selected.size || local.some((mod) => isCore(mod.manifest.id) || mod.manifest.schema !== 3))
-    throw new Error("selected local mod is missing or invalid");
+    throw new Error(t("selected local mod is missing or invalid"));
   const previous = new Map((installed?.mods ?? []).map((mod) => [mod.id, mod]));
-  if (previous.size !== (installed?.mods.length ?? 0)) throw new Error("duplicate installed mod id");
+  if (previous.size !== (installed?.mods.length ?? 0)) throw new Error(t("duplicate installed mod id"));
   const requested = additional ? await resolveRequestedMods(additional.sources, additional.readLatest) : new Map<string, GitHubRelease>();
   for (const id of requested.keys())
-    if (selected.has(id)) throw new Error(`mod id ${id} is selected from both a local directory and a repository`);
+    if (selected.has(id)) throw new Error(t("mod id {id} is selected from both a local directory and a repository", { id: id }));
   const kept = (installed?.mods ?? []).filter((mod) => !selected.has(mod.id) && !requested.has(mod.id));
   const dropped = kept.filter((mod) => mod.incompatible);
   const retained = kept.filter((mod) => !mod.incompatible);
@@ -246,7 +247,7 @@ export async function planLocalMods(
   const bundle = await composeLocalMods(base, retainedLocal);
   const plan = await makePlan(bundle, { mods: [...retained.map((mod) => mod.id), ...requested.keys(), ...localIds], bootStart: false }, firmware, devicePlatform);
   if (!fitsRamInstall(plan))
-    throw new Error("install exceeds RAM size limit");
+    throw new Error(t("install exceeds RAM size limit"));
   plan.warnings.push(...dropped.map(incompatibleNote));
   const changes: LocalPlan["changes"] = retained.map((mod) => ({
     id: mod.id, action: "keep",
@@ -290,7 +291,7 @@ export async function planMarketplaceUpdates(
 ): Promise<MarketplacePlan> {
   const removed = new Set(remove);
   const legacy = (installed?.mods ?? []).filter((mod) => !removed.has(mod.id) && !mod.release && !mod.local && !mod.incompatible);
-  if (legacy.length) throw new Error(`legacy mods need an explicit repository or removal: ${legacy.map((mod) => mod.id).join(", ")}`);
+  if (legacy.length) throw new Error(t("legacy mods need an explicit repository or removal: {join}", { join: legacy.map((mod) => mod.id).join(", ") }));
   const sourceOf = (mod: InstalledMod) => mod.release?.identity.source ?? mod.incompatible?.source;
   const expected = new Map((installed?.mods ?? []).filter((mod) => !removed.has(mod.id) && sourceOf(mod))
     .map((mod) => [mod.id, mod]));
@@ -298,10 +299,10 @@ export async function planMarketplaceUpdates(
   const trustedReleases = new WeakSet<GitHubRelease>();
   const readUpdate = async (source: ModSource, selection?: Pick<MarketplaceModSelection, "id">) => {
     const mod = selection && expected.get(selection.id);
-    if (!mod) throw new Error("missing installed update selection");
+    if (!mod) throw new Error(t("missing installed update selection"));
     const previous = mod.release?.identity;
     const retain = async () => {
-      if (!installed) throw new Error("installed snapshot unavailable");
+      if (!installed) throw new Error(t("installed snapshot unavailable"));
       const [retained] = await fetchInstalledMods({ ...installed, mods: [mod] }, readExact);
       trustedReleases.add(retained);
       return retained;
@@ -317,17 +318,17 @@ export async function planMarketplaceUpdates(
       return previous ? retain() : null;
     }
     if (!sameModSource(release.source, source))
-      throw new Error(`resolved source changed for ${source.url}; select the new source explicitly`);
+      throw new Error(t("resolved source changed for {url}; select the new source explicitly", { url: source.url }));
     const verified = await verifyModReleaseIdentity(source, releaseIdentity(release), release.archive);
     if (verified.mod.meta.manifest.id !== mod.id)
-      throw new Error(`${source.url}: latest release changed mod ID; select it explicitly instead`);
+      throw new Error(t("{url}: latest release changed mod ID; select it explicitly instead", { url: source.url }));
     // an incompatible mod cannot stay: its source's current release replaces it, whatever its version
     if (!previous) {
       trustedReleases.add(verified);
       return verified;
     }
     if (verified.tag === previous.tag && verified.digest !== previous.sha256)
-      throw new Error(`${mod.id}: installed variant is unavailable; select a variant explicitly`);
+      throw new Error(t("{id}: installed variant is unavailable; select a variant explicitly", { id: mod.id }));
     if (lt(verified.mod.meta.manifest.version, mod.version)) return retain();
     trustedReleases.add(verified);
     return verified;
@@ -340,10 +341,10 @@ export async function planMarketplaceUpdates(
 async function retainedLocalMods(mods: InstalledMod[], readLocal?: (mod: InstalledMod) => Promise<LocalModRelease>): Promise<LocalModRelease[]> {
   const result: LocalModRelease[] = [];
   for (const mod of mods.filter((item) => item.local)) {
-    if (!readLocal) throw new Error(`cannot read installed local mod ${mod.id}`);
+    if (!readLocal) throw new Error(t("cannot read installed local mod {id}", { id: mod.id }));
     const local = await readLocal(mod);
     if (local.sha256 !== mod.local!.sha256 || stableJson(local.mod.meta) !== stableJson(mod.local!.meta))
-      throw new Error(`installed local mod changed: ${mod.id}`);
+      throw new Error(t("installed local mod changed: {id}", { id: mod.id }));
     result.push(local);
   }
   return result;
@@ -354,11 +355,11 @@ function validateMarketplaceInput(
 ): { previous: Map<string, InstalledMod>; removed: Set<string> } {
   validatePlatform(platform);
   const previous = new Map((installed?.mods ?? []).map((mod) => [mod.id, mod]));
-  if (previous.size !== (installed?.mods.length ?? 0)) throw new Error("duplicate installed mod id");
+  if (previous.size !== (installed?.mods.length ?? 0)) throw new Error(t("duplicate installed mod id"));
   const removed = new Set(remove);
-  if (removed.size !== remove.length) throw new Error("duplicate removed mod id");
+  if (removed.size !== remove.length) throw new Error(t("duplicate removed mod id"));
   for (const id of removed)
-    if (!previous.has(id)) throw new Error(`cannot remove ${id}: not installed`);
+    if (!previous.has(id)) throw new Error(t("cannot remove {id}: not installed", { id: id }));
   return { previous, removed };
 }
 
@@ -375,20 +376,20 @@ async function planMarketplaceResolved(
 ): Promise<MarketplacePlan> {
   const { previous, removed } = selection;
   for (const id of requested.keys()) {
-    if (removed.has(id)) throw new Error(`${id}: cannot remove and select a repository together`);
+    if (removed.has(id)) throw new Error(t("{id}: cannot remove and select a repository together", { id: id }));
   }
   const requestedLocal = new Map<string, LocalModRelease>();
   for (const item of local) {
     const id = item.mod.meta.manifest.id;
-    if (requested.has(id) || requestedLocal.has(id)) throw new Error(`duplicate requested mod id ${id}`);
-    if (removed.has(id)) throw new Error(`${id}: cannot remove and select a ZIP together`);
+    if (requested.has(id) || requestedLocal.has(id)) throw new Error(t("duplicate requested mod id {id}", { id: id }));
+    if (removed.has(id)) throw new Error(t("{id}: cannot remove and select a ZIP together", { id: id }));
     requestedLocal.set(id, item);
   }
   const kept = (installed?.mods ?? []).filter((mod) => !removed.has(mod.id) && !requested.has(mod.id) && !requestedLocal.has(mod.id));
   const dropped = new Set(kept.filter((mod) => mod.incompatible).map((mod) => mod.id));
   const retained = kept.filter((mod) => !dropped.has(mod.id));
   const legacy = retained.filter((mod) => !mod.release && !mod.local).map((mod) => mod.id);
-  if (legacy.length) throw new Error(`legacy mods need an explicit repository or removal: ${legacy.join(", ")}`);
+  if (legacy.length) throw new Error(t("legacy mods need an explicit repository or removal: {join}", { join: legacy.join(", ") }));
   const releases = installed
     ? await fetchInstalledMods({ ...installed, mods: retained.filter((mod) => !mod.local) }, readExact)
     : [];
@@ -410,7 +411,7 @@ async function planMarketplaceResolved(
       continue;
     }
     const release = releases.find((item) => item.mod.meta.manifest.id === mod.id);
-    if (!release) throw new Error(`missing selected release for ${mod.id}`);
+    if (!release) throw new Error(t("missing selected release for {id}", { id: mod.id }));
     const identity = releaseIdentity(release);
     const to = { version: release.mod.meta.manifest.version, identity,
       capabilities: release.mod.meta.manifest.capabilities ?? [], panel: !!release.mod.meta.panel };

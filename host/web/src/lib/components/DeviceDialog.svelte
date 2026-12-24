@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { app } from "#web/app.svelte.ts";
   import { platformName } from "#core/contract.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
   const q = $derived(app.deviceQuestion!);
   let dlg = $state<HTMLDialogElement>();
@@ -29,19 +30,18 @@
 <dialog bind:this={dlg} class="card dialog" role="alertdialog" aria-labelledby="dev-title" aria-describedby="dev-body"
   oncancel={(e) => { e.preventDefault(); app.answerDevice(false); }}>
     <span class="ico"><Icon name="alert" size={28} /></span>
-    <h2 id="dev-title">This device is not recognized</h2>
+    <h2 id="dev-title">{t("This device is not recognized")}</h2>
     <div id="dev-body" class="stack tight">
       <p>
-        {#if q.id.raw}It identifies itself as <strong>{q.id.raw}</strong>, which is not a model tinkerglass knows.{:else}It did not say which model it is.{/if}
-        If you continue, it is treated as <strong>{platformName(q.id.assumedPlatform)}</strong> and gets the command that turns on
-        developer access there. On another device nobody has tested what that does.
+        {#if q.id.raw}{t("It identifies itself as")} <strong>{q.id.raw}</strong>{t(", which is not a model tinkerglass knows.")}{:else}{t("It did not say which model it is.")}{/if}
+        {t("If you continue, it is treated as")} <strong>{platformName(q.id.assumedPlatform)}</strong>{t(" and gets the command that turns on developer access there. On another device nobody has tested what that does.")}
       </p>
-      <p><strong>The safe choice:</strong> stop here and check that you picked your goggles, not a drone or a controller.</p>
-      <p class="small muted">So far only the device's identity was read; nothing was changed.</p>
+      <p><strong>{t("The safe choice:")}</strong> {t("stop here and check that you picked your goggles, not a drone or a controller.")}</p>
+      <p class="small muted">{t("So far only the device's identity was read; nothing was changed.")}</p>
     </div>
     <div class="row">
-      <button class="primary" bind:this={stop} onclick={() => app.answerDevice(false)}>Stop here</button>
-      <button class="danger" onclick={() => app.answerDevice(true)}>Continue anyway</button>
+      <button class="primary" bind:this={stop} onclick={() => app.answerDevice(false)}>{t("Stop here")}</button>
+      <button class="danger" onclick={() => app.answerDevice(true)}>{t("Continue anyway")}</button>
     </div>
 </dialog>
 

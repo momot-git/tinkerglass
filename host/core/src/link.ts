@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n.ts";
 /// <reference types="w3c-web-usb" />
 // The control link: tinkerglass' control protocol (contract/tinkerglass-control.proto), served on
 // the goggles by core.link: on the two identical link interfaces of the tinkerglass USB mode, or
@@ -99,7 +100,7 @@ function reply<C extends keyof Replies>(r: Response, c: C): Replies[C] | undefin
 /** A frame of `channel`: 0 a control message, 1-255 a stream's bytes. */
 export function frame(payload: Uint8Array, channel = 0): Uint8Array {
   if (payload.length > (channel ? STREAM_CHUNK : PAYLOAD_MAX))
-    throw new Error(`${channel ? "stream" : "control"} frame of ${payload.length} bytes is too large`);
+    throw new Error(tr("{value} frame of {length} bytes is too large", { value: channel ? "stream" : "control", length: payload.length }));
   const out = new Uint8Array(FRAME_HEADER + payload.length);
   out[0] = FRAME_MAGIC; out[1] = FRAME_VERSION; out[2] = channel; out[3] = 0;
   new DataView(out.buffer).setUint32(4, payload.length, true);
@@ -156,7 +157,7 @@ export class LinkError extends Error {
 export class RequestTimeout extends LinkError {
   readonly request: string;
   constructor(request: string, ms: number) {
-    super(`${request}: the goggles did not answer the request in time (${ms < 1000 ? `${ms} ms` : `${Math.round(ms / 1000)} s`})`);
+    super(tr("{request}: the goggles did not answer the request in time ({value})", { request: request, value: ms < 1000 ? `${ms} ms` : `${Math.round(ms / 1000)} s` }));
     this.request = request;
   }
 }
@@ -183,7 +184,7 @@ export class OutdatedGoggles extends LinkError {
   readonly version: string;
   readonly protocol: number;
   constructor(w: Welcome) {
-    super(`the goggles run tinkerglass ${w.version || "?"} (control protocol ${w.protocol}); this app needs protocol ${PROTOCOL}: update the goggles first`);
+    super(tr("the goggles run tinkerglass {value} (control protocol {protocol}); this app needs protocol {PROTOCOL}: update the goggles first", { value: w.version || "?", protocol: w.protocol, PROTOCOL: PROTOCOL }));
     this.version = w.version;
     this.protocol = w.protocol;
   }
@@ -271,7 +272,7 @@ class Stream implements LinkStream {
   }
 
   async send(data: Uint8Array) {
-    if (this.why !== null) throw new LinkError(`the stream ended: ${this.why}`);
+    if (this.why !== null) throw new LinkError(tr("the stream ended: {why}", { why: this.why }));
     const sent: Promise<void>[] = [];
     for (let off = 0; off < data.length; off += STREAM_CHUNK) sent.push(this.out(this.channel, data.subarray(off, off + STREAM_CHUNK)));
     await Promise.all(sent);
@@ -279,7 +280,7 @@ class Stream implements LinkStream {
 
   async recv(): Promise<Uint8Array> {
     while (!this.chunks.length) {
-      if (this.why !== null) throw new LinkError(`the stream ended: ${this.why}`);
+      if (this.why !== null) throw new LinkError(tr("the stream ended: {why}", { why: this.why }));
       await new Promise<void>((ok) => { this.wake = ok; });
       this.wake = null;
     }
@@ -382,7 +383,7 @@ export class ControlLink {
           } else if (m?.$case === "event" && m.value.body?.$case === "closing") {
             // the server ends (the session stops or restarts): the interface stays, but the next
             // server knows nothing of this client; reconnect
-            throw new LinkError(m.value.body.value.reason || "the goggles closed the link");
+            throw new LinkError(m.value.body.value.reason || tr("the goggles closed the link"));
           } else if (m?.$case === "event" && m.value.body) {
             const body = m.value.body;
             for (const l of this.listeners) try { l(body); } catch { /* a listener's fault, not the link's */ }
@@ -391,7 +392,7 @@ export class ControlLink {
       } catch (e) {
         this.lost = e instanceof Error ? e : new Error(String(e));
         // requests in flight can't be answered any more: fail them now, not at their timeout
-        const gone = new LinkError(`the control link is gone: ${this.lost.message}`);
+        const gone = new LinkError(tr("the control link is gone: {message}", { message: this.lost.message }));
         for (const p of this.pending.values()) p.fail(gone);
         this.pending.clear();
         for (const s of this.shellPty.values()) s.fail(gone);
@@ -449,7 +450,7 @@ export class ControlLink {
     const s = this.streams.get(channel);
     this.streams.delete(channel);
     s?.end(why);
-    const gone = new LinkError(`the stream ended: ${why}`);
+    const gone = new LinkError(tr("the stream ended: {why}", { why: why }));
     this.streamOut = this.streamOut.filter((o) => o.channel !== channel || (o.fail(gone), false));
   }
 
@@ -473,9 +474,9 @@ export class ControlLink {
   async openStream(service: string, pid = 0): Promise<LinkStream> {
     const what = `opening a stream to ${service}`;
     const ch = reply(await this.ok({ $case: "streamOpen", value: { service, pid } }, what), "streamOpened")?.channel;
-    if (!ch) throw new LinkError(`${what}: no channel in the answer`);
+    if (!ch) throw new LinkError(tr("{what}: no channel in the answer", { what: what }));
     const s = this.streams.get(ch) ?? this.opening.find((x) => x.channel === ch);
-    if (!s) throw new LinkError(`${what}: no channel in the answer`);
+    if (!s) throw new LinkError(tr("{what}: no channel in the answer", { what: what }));
     const i = this.opening.indexOf(s);
     if (i >= 0) this.opening.splice(i, 1);
     return s;
@@ -500,7 +501,7 @@ export class ControlLink {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const cut = new Promise<never>((_, no) => { timer = setTimeout(() => no(new LinkError(step === "write"
       ? "the USB write to the link interface never completed: the mods are not running, or the USB connection is stuck (replug the goggles)"
-      : "the goggles took the hello but did not answer on the link interface: are the tinkerglass mods running?")), timeoutMs); });
+      : tr("the goggles took the hello but did not answer on the link interface: are the tinkerglass mods running?"))), timeoutMs); });
     try {
       this.welcome = await Promise.race([exchange, cut]);
     } finally {
@@ -509,7 +510,7 @@ export class ControlLink {
     if (this.welcome.protocol < PROTOCOL) throw new OutdatedGoggles(this.welcome);
     // a newer protocol's messages decode without error but may mean something else
     if (this.welcome.protocol > PROTOCOL)
-      throw new LinkError(`the goggles run tinkerglass ${this.welcome.version || "?"} with control protocol ${this.welcome.protocol}; this app speaks ${PROTOCOL}: update the app`);
+      throw new LinkError(tr("the goggles run tinkerglass {value} with control protocol {protocol}; this app speaks {PROTOCOL}: update the app", { value: this.welcome.version || "?", protocol: this.welcome.protocol, PROTOCOL: PROTOCOL }));
     this.pump();
     return this.welcome;
   }
@@ -521,9 +522,9 @@ export class ControlLink {
     onProgress?: OnProgress,
     onShell?: (data: Uint8Array) => void,
   ): Promise<Response> {
-    if (this.lost) throw new LinkError(`${what}: the control link is gone: ${this.lost.message}`);
+    if (this.lost) throw new LinkError(tr("{what}: the control link is gone: {message}", { what: what, message: this.lost.message }));
     const over = body && overLimit(body);
-    if (over) throw new LinkError(`${what}: ${over}`, Code.INVALID);
+    if (over) throw new LinkError(tr("{what}: {over}", { what: what, over: over }), Code.INVALID);
     const id = this.nextId++;
     const wait = new Promise<Response>((ok, fail) => this.pending.set(id, { ok, fail }));
     wait.catch(() => {});
@@ -539,7 +540,7 @@ export class ControlLink {
     try {
       return await withTimeout(exchange, timeoutMs, what);
     } catch (e) {
-      if (e instanceof LinkError && !(e instanceof RequestTimeout) && !e.message.startsWith(what)) throw new LinkError(`${what}: ${e.message}`, e.code);
+      if (e instanceof LinkError && !(e instanceof RequestTimeout) && !e.message.startsWith(what)) throw new LinkError(tr("{what}: {message}", { what: what, message: e.message }), e.code);
       throw e;
     } finally {
       this.pending.delete(id);
@@ -551,14 +552,14 @@ export class ControlLink {
   /** A request that must succeed. */
   private async ok(body: Request["body"], what: string, timeoutMs: number = TIMEOUTS.read, onProgress?: OnProgress): Promise<Response> {
     const r = await this.request(body, timeoutMs, what, onProgress);
-    if (r.code !== Code.OK) throw new LinkError(r.message || `${what} failed (code ${r.code})`, r.code);
+    if (r.code !== Code.OK) throw new LinkError(r.message || tr("{what} failed (code {code})", { what: what, code: r.code }), r.code);
     return r;
   }
 
   /** A change that may end this link's session (Code.ENDING: answered, then done). */
   private async ending(body: Request["body"], what: string, timeoutMs: number, onProgress?: OnProgress): Promise<Done> {
     const r = await this.request(body, timeoutMs, what, onProgress);
-    if (r.code !== Code.OK && r.code !== Code.ENDING) throw new LinkError(r.message || `${what} failed (code ${r.code})`, r.code);
+    if (r.code !== Code.OK && r.code !== Code.ENDING) throw new LinkError(r.message || tr("{what} failed (code {code})", { what: what, code: r.code }), r.code);
     return { message: r.message, ending: r.code === Code.ENDING };
   }
 
@@ -568,14 +569,14 @@ export class ControlLink {
 
   /** Every setting of a mod (or of every mod with settings), defaults filled in. */
   async getConfig(mod = ""): Promise<Config> {
-    return reply(await this.ok({ $case: "getConfig", value: { mod } }, "reading the settings"), "config") ?? { mods: [] };
+    return reply(await this.ok({ $case: "getConfig", value: { mod } }, tr("reading the settings")), "config") ?? { mods: [] };
   }
 
   /** Change some settings of a mod (checked on the goggles); `apply` reloads the UI when one
    *  that is not live changed. */
   async setConfig(mod: string, values: Record<string, string>, apply: boolean): Promise<ConfigSet> {
     const list = Object.entries(values).map(([key, value]) => ({ key, value }));
-    return reply(await this.ok({ $case: "setConfig", value: { mod, values: list, apply } }, "saving the settings"), "configSet")
+    return reply(await this.ok({ $case: "setConfig", value: { mod, values: list, apply } }, tr("saving the settings")), "configSet")
       ?? { values: [], reloadNeeded: false, reloading: false };
   }
 
@@ -629,7 +630,7 @@ export class ControlLink {
       await this.ok({ $case: "writeFile", value: { path, offset: off, data: piece, last: true, remove: false } }, `writing ${path}`, TIMEOUTS.write);
     } catch (e) {
       if (e instanceof RequestTimeout)
-        throw new LinkError(`writing ${path}: the final piece was not confirmed (the file may have been published): ${e.message}`);
+        throw new LinkError(tr("writing {path}: the final piece was not confirmed (the file may have been published): {message}", { path: path, message: e.message }));
       throw e;
     }
     progress?.(data.length, data.length);
@@ -641,7 +642,7 @@ export class ControlLink {
 
   /** The goggles' mounted block devices and their space */
   async diskUsage(): Promise<Mount[]> {
-    return reply(await this.ok({ $case: "diskUsage", value: {} }, "reading the disk usage"), "diskUsage")?.mounts ?? [];
+    return reply(await this.ok({ $case: "diskUsage", value: {} }, tr("reading the disk usage")), "diskUsage")?.mounts ?? [];
   }
 
   /** An installed mod's mod.json as the install wrote it (`manifest`, compact JSON). */
@@ -657,14 +658,14 @@ export class ControlLink {
   /** Reboot the goggles, or switch them off as the power button does. The session does it after
    *  this answer; the link closes on the way. */
   async power(off: boolean) {
-    await this.ok({ $case: "power", value: { action: off ? PowerAction.OFF : PowerAction.REBOOT } }, off ? "the power-off" : "the reboot");
+    await this.ok({ $case: "power", value: { action: off ? PowerAction.OFF : PowerAction.REBOOT } }, off ? tr("the power-off") : tr("the reboot"));
   }
 
   /** Start an app as a menu tap does; resolves with its pid once it reported ready. */
   async launch(l: Pick<Launch, "entry"> & Partial<Launch>): Promise<Launched & { code: Code }> {
     const value: Launch = { args: [], replace: false, readyTimeoutMs: 0, ...l };
     const r = await this.request({ $case: "launch", value }, value.readyTimeoutMs + 6000, `launch ${value.entry}`);
-    if (r.code !== Code.OK && r.code !== Code.ALREADY_RUNNING) throw new LinkError(r.message || `launch failed (code ${r.code})`, r.code);
+    if (r.code !== Code.OK && r.code !== Code.ALREADY_RUNNING) throw new LinkError(r.message || tr("launch failed (code {code})", { code: r.code }), r.code);
     return { pid: 0, ready: false, ...reply(r, "launch"), code: r.code };
   }
 
@@ -683,13 +684,13 @@ export class ControlLink {
   /** Start at power-on: on, off, never. Never also stops a running session; over the USB link
    *  that is this link's (Code.ENDING). */
   setBoot(mode: BootMode, onProgress?: OnProgress): Promise<Done> {
-    return this.ending({ $case: "boot", value: { mode } }, "boot start", TIMEOUTS.boot, onProgress);
+    return this.ending({ $case: "boot", value: { mode } }, tr("boot start"), TIMEOUTS.boot, onProgress);
   }
 
   /** A new, empty stage in the goggles' temp folder for an upload; its device path. */
   async newStage(): Promise<string> {
-    const s = reply(await this.ok({ $case: "stage", value: {} }, "new stage"), "stage");
-    if (!s?.path) throw new LinkError("new stage: no path in the answer");
+    const s = reply(await this.ok({ $case: "stage", value: {} }, tr("new stage")), "stage");
+    if (!s?.path) throw new LinkError(tr("new stage: no path in the answer"));
     return s.path;
   }
 
@@ -711,7 +712,7 @@ export class ControlLink {
 
   /** Drop an upload stage this host gave up on before Commit. */
   async discard(stage: string): Promise<string> {
-    return (await this.ok({ $case: "discard", value: { stage } }, "discarding the stage")).message;
+    return (await this.ok({ $case: "discard", value: { stage } }, tr("discarding the stage"))).message;
   }
 
   async settle(dir: string, installId: string, arm: boolean, onProgress?: OnProgress): Promise<string> {
@@ -736,7 +737,7 @@ export class ControlLink {
   }
 
   leaveRam(onProgress?: OnProgress): Promise<Done> {
-    return this.ending({ $case: "leaveRam", value: {} }, "leave the RAM try", TIMEOUTS.stop, onProgress);
+    return this.ending({ $case: "leaveRam", value: {} }, tr("leave the RAM try"), TIMEOUTS.stop, onProgress);
   }
 
   /** The running session switches to the installed version (its tgd hands over when tgd changed). */
@@ -765,15 +766,15 @@ export class ControlLink {
     const r = await this.request(
       { $case: "shellExec", value: { command, timeoutMs } },
       timeoutMs ? timeoutMs + 5000 : 2 ** 31 - 1,          // setTimeout's longest
-      "running a shell command",
+      tr("running a shell command"),
       undefined,
       (d) => {
         total += d.length;
-        if (total > SHELL_OUT_MAX) throw new LinkError(`the command's output is over ${SHELL_OUT_MAX >> 20} MiB: write it to a file and read that instead`);
+        if (total > SHELL_OUT_MAX) throw new LinkError(tr("the command's output is over {value} MiB: write it to a file and read that instead", { value: SHELL_OUT_MAX >> 20 }));
         chunks.push(d);
       },
     );
-    if (r.code !== Code.OK) throw new LinkError(r.message || `running a shell command: code ${r.code}`, r.code);
+    if (r.code !== Code.OK) throw new LinkError(r.message || tr("running a shell command: code {code}", { code: r.code }), r.code);
     const all = new Uint8Array(total);
     let at = 0;
     for (const c of chunks) { all.set(c, at); at += c.length; }
@@ -794,7 +795,7 @@ export class ControlLink {
       "opening a shell",
     );
     const session = reply(r, "shellOpened")?.session;
-    if (!session) throw new LinkError("opening a shell: no session id");
+    if (!session) throw new LinkError(tr("opening a shell: no session id"));
     let resolveExit!: (code: number) => void;
     let rejectExit!: (e: Error) => void;
     const exited = new Promise<number>((ok, fail) => { resolveExit = ok; rejectExit = fail; });
@@ -822,20 +823,20 @@ export class ControlLink {
         const bytes = typeof data === "string" ? enc.encode(data) : data;
         const done = writes.then(async () => {
           for (let off = 0; off < bytes.length; off += SHELL_INPUT_MAX) {
-            await link.ok({ $case: "shellInput", value: { session, data: bytes.subarray(off, off + SHELL_INPUT_MAX) } }, "writing to the shell");
+            await link.ok({ $case: "shellInput", value: { session, data: bytes.subarray(off, off + SHELL_INPUT_MAX) } }, tr("writing to the shell"));
           }
         });
         writes = done.catch(() => {});
         return done;
       },
       resize: async (rows: number, cols: number) => {
-        await link.ok({ $case: "shellResize", value: { session, rows, cols } }, "resizing the shell");
+        await link.ok({ $case: "shellResize", value: { session, rows, cols } }, tr("resizing the shell"));
       },
       close: async () => {
         link.shellPty.delete(session);
         onExit(0);
         if (!link.lost && !link.closed) {
-          await link.ok({ $case: "shellClose", value: { session } }, "closing the shell").catch(() => {});
+          await link.ok({ $case: "shellClose", value: { session } }, tr("closing the shell")).catch(() => {});
         }
       },
     };
@@ -844,7 +845,7 @@ export class ControlLink {
   async status(timeoutMs: number = TIMEOUTS.read): Promise<Status> {
     const r = await this.request({ $case: "status", value: {} }, timeoutMs, "status");
     const s = reply(r, "status");
-    if (r.code !== Code.OK || !s) throw new LinkError(r.message || `status failed (code ${r.code})`, r.code);
+    if (r.code !== Code.OK || !s) throw new LinkError(r.message || tr("status failed (code {code})", { code: r.code }), r.code);
     return s;
   }
 
@@ -891,13 +892,13 @@ async function retried<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /** The busy message when no link interface is free: who usually holds them. */
-export const LINKS_BUSY = "Both link interfaces of the goggles are in use; stop one of these programs, then try again:\n" +
-  "- another tab or window with this app\n" +
-  "- eyepiece-pc, or a tinkerglass command in a terminal (tg screencast, tg dev shell)\n" +
-  "- none of these: replug the goggles";
+export const LINKS_BUSY = tr("Both link interfaces of the goggles are in use; stop one of these programs, then try again:\n") +
+  tr("- another tab or window with this app\n") +
+  tr("- eyepiece-pc, or a tinkerglass command in a terminal (tg screencast, tg dev shell)\n") +
+  tr("- none of these: replug the goggles");
 
 /** The busy message when the first link interface, the only one the web app takes, is held. */
-export const FIRST_LINK_BUSY = "The goggles' link is in use by another tab, browser window or program (eyepiece-pc, a tg command), " +
+export const FIRST_LINK_BUSY = tr("The goggles' link is in use by another tab, browser window or program (eyepiece-pc, a tg command), ") +
   "so this one uses ADB. Close the other one, then Reconnect.";
 
 /** A link interface of the device (class/subclass/protocol, never by number). */
@@ -925,13 +926,13 @@ export async function openLink(dev: USBDevice, order: LinkOrder = "lowest-free")
     if (!dev.configuration) await dev.selectConfiguration(1);
   });
   const links = dev.configuration!.interfaces.filter(isLink).sort((a, b) => a.interfaceNumber - b.interfaceNumber);
-  if (!links.length) throw new LinkError("the goggles have no tinkerglass link interface: they are not in the tinkerglass USB mode (start the mods at power-on)");
+  if (!links.length) throw new LinkError(tr("the goggles have no tinkerglass link interface: they are not in the tinkerglass USB mode (start the mods at power-on)"));
   if (order === "first-only") {
     if (links[0].claimed) throw new InterfaceBusy(FIRST_LINK_BUSY);
     try {
       return await claim(dev, links[0]);
     } catch (e) {
-      if (usbStateBusy(e)) throw new LinkError(`The goggles' link interface could not be claimed: ${(e as Error).message}`);
+      if (usbStateBusy(e)) throw new LinkError(tr("The goggles' link interface could not be claimed: {message}", { message: (e as Error).message }));
       throw e instanceof InterfaceBusy ? new InterfaceBusy(FIRST_LINK_BUSY) : e;
     }
   }
@@ -941,7 +942,7 @@ export async function openLink(dev: USBDevice, order: LinkOrder = "lowest-free")
       return await claim(dev, iface);
     } catch (e) {
       // a state change in flight that did not settle is not a holder: say so
-      if (usbStateBusy(e)) throw new LinkError(`The goggles' link interface could not be claimed: ${(e as Error).message}`);
+      if (usbStateBusy(e)) throw new LinkError(tr("The goggles' link interface could not be claimed: {message}", { message: (e as Error).message }));
       if (!(e instanceof InterfaceBusy)) throw e;
     }
   }
@@ -952,7 +953,7 @@ async function claim(dev: USBDevice, iface: USBInterface): Promise<UsbInterface>
   const alt = iface.alternates[0];
   const epIn = alt.endpoints.find((e) => e.direction === "in" && e.type === "bulk");
   const epOut = alt.endpoints.find((e) => e.direction === "out" && e.type === "bulk");
-  if (!epIn || !epOut) throw new LinkError("the tinkerglass link interface has no bulk endpoint pair");
+  if (!epIn || !epOut) throw new LinkError(tr("the tinkerglass link interface has no bulk endpoint pair"));
   try {
     // open/select again as well: another path of this page (its ADB) may have closed the device
     // between the lookup and now
@@ -972,12 +973,12 @@ async function claim(dev: USBDevice, iface: USBInterface): Promise<UsbInterface>
     packetSize,
     async send(data: Uint8Array) {
       const r = await dev.transferOut(epOut.endpointNumber, data as Uint8Array<ArrayBuffer>);
-      if (r.status !== "ok") throw new LinkError(`USB write: ${r.status}`);
+      if (r.status !== "ok") throw new LinkError(tr("USB write: {status}", { status: r.status }));
       if (data.length % packetSize === 0) await dev.transferOut(epOut.endpointNumber, new Uint8Array(0));
     },
     async recv() {
       const r = await dev.transferIn(epIn.endpointNumber, RECV_MAX);
-      if (r.status !== "ok") throw new LinkError(`USB read: ${r.status}`);
+      if (r.status !== "ok") throw new LinkError(tr("USB read: {status}", { status: r.status }));
       return r.data ? new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength) : new Uint8Array(0);
     },
     close() {

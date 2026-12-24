@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n.ts";
 // Install, update (= reinstall), "try" (RAM until reboot), uninstall, and the session's start,
 // stop and boot start. The same code runs in the web app and in `tg`, over either transport of
 // the control protocol (goggles.ts): every change is a request core.link answers by running tgd
@@ -93,7 +94,7 @@ export class Conn {
 
   /** A new link: the old one went, or ends now. */
   async relink(why: string, ended = false): Promise<LinkGoggles> {
-    if (!this.o.reconnect) throw new Error(`${why}: the link to the goggles ended and there is no way to reconnect`);
+    if (!this.o.reconnect) throw new Error(tr("{why}: the link to the goggles ended and there is no way to reconnect", { why: why }));
     await this.g.link.close().catch(() => {});
     this.g = await this.o.reconnect(ended ? { ended } : undefined);
     this.o.reconnected?.(this.g);
@@ -102,7 +103,7 @@ export class Conn {
 
   /** The current link, a new one when it was lost. */
   async live(): Promise<LinkGoggles> {
-    return this.g.link.lost ? this.relink("the link was lost") : this.g;
+    return this.g.link.lost ? this.relink(tr("the link was lost")) : this.g;
   }
 
   async status(): Promise<TgdStatus | null> { return (await this.live()).status(); }
@@ -119,9 +120,9 @@ export class Conn {
     const end = Date.now() + 2 * device.limits.stop_timeout_ms;
     for (;;) {
       const st = await this.status();
-      if (!st) throw new Error("the stop could not be confirmed: the goggles report no installed version");
+      if (!st) throw new Error(tr("the stop could not be confirmed: the goggles report no installed version"));
       if (!st.session.running) return;
-      if (Date.now() >= end) throw new Error("the session did not stop (see tg logs, or the Logs tab)");
+      if (Date.now() >= end) throw new Error(tr("the session did not stop (see tg logs, or the Logs tab)"));
       await sleep(STOP_POLL_MS);
     }
   }
@@ -174,7 +175,7 @@ async function upload(g: LinkGoggles, plan: Plan, opts: InstallOpts): Promise<st
 }
 
 /** The USB mode as one line (the answers to a switch are logged once each). */
-const usbText = (u: UsbState) => `${u.enabled ? "on" : "off"} at boot start, ${u.active ? "active" : "not active"} now (sys.usb.config ${u.config || "?"})${u.switching ? ", switching" : ""}`;
+const usbText = (u: UsbState) => tr("{value} at boot start, {value2} now (sys.usb.config {value3}){value4}", { value: u.enabled ? "on" : "off", value2: u.active ? "active" : "not active", value3: u.config || "?", value4: u.switching ? ", switching" : "" });
 
 /** How a host switches the goggles into the tinkerglass USB mode, the same in `tg` and the web
  * app (over ADB: the switch ends the ADB connection). core.link has init run the switch; `reconnect`
@@ -220,7 +221,7 @@ export async function enterUsbMode(g: LinkGoggles, o: SessionOpts): Promise<Link
     if (c.g === g || c.g.link.lost) await c.relink("USB switch");
   } else log("in the tinkerglass USB mode");
   if (wasRunning && !(await c.status().catch(() => null))?.session.running) {
-    log("the switch ended the session started from this shell; starting it again");
+    log(tr("the switch ended the session started from this shell; starting it again"));
     await startSession(c.g, { ...o, reconnected: (n) => { c.g = n; o.reconnected?.(n); } });
   }
   return c.g;
@@ -256,12 +257,12 @@ export async function install(g0: LinkGoggles, bundle: Bundle, sel: Selection, o
   const bootStart = sel.bootStart && !ram && opts.firmware.bootStart;
   if (sel.bootStart && !ram && !opts.firmware.bootStart)
     log(`this firmware has no known boot trigger (${opts.firmware.bootStartNote ?? "untested"}); installing without boot start`);
-  if (ram && sel.bootStart) log("a RAM install cannot start at boot; installing without boot start");
+  if (ram && sel.bootStart) log(tr("a RAM install cannot start at boot; installing without boot start"));
   const plan = await makePlan(bundle, { ...sel, bootStart }, opts.firmware.version, opts.firmware.platform);
   if (opts.firmware.version === null && plan.mods.some((mod) => mod.manifest.schema === 3))
-    throw new Error("cannot install schema 3 mods without a known firmware version");
+    throw new Error(tr("cannot install schema 3 mods without a known firmware version"));
   if (ram && !fitsRamInstall(plan))
-    throw new Error("install exceeds RAM size limit");
+    throw new Error(tr("install exceeds RAM size limit"));
   for (const w of plan.warnings) log(`warning: ${w}`);
   await opts.preflight?.();
   await assertNoOtherMods(c.g.device());
@@ -275,9 +276,9 @@ export async function install(g0: LinkGoggles, bundle: Bundle, sel: Selection, o
   if (opts.usbSwitch && before?.usb.restart) log(USB_RESTART);
   const switching = canSwitch(before, ram) && !wantUsb;
   if (before?.session.running && !switching) {
-    log(before.ram !== ram ? "the install moves between RAM and /vendor: stopping the running session…"
-      : !before.session.info?.tgdVersion ? "the running tgd is from before in-place updates: stopping the session…"
-      : "stopping the running session…");
+    log(before.ram !== ram ? tr("the install moves between RAM and /vendor: stopping the running session…")
+      : !before.session.info?.tgdVersion ? tr("the running tgd is from before in-place updates: stopping the session…")
+      : tr("stopping the running session…"));
     await c.stop(log);
     opts.stopped?.();
   }
@@ -287,9 +288,9 @@ export async function install(g0: LinkGoggles, bundle: Bundle, sel: Selection, o
   const stage = await upload(c.g, plan, opts);
 
   opts.step?.("commit");
-  log(ram ? "installing into RAM…" : "installing: writing /vendor (do not switch the goggles off until this step ends)…");
+  log(ram ? tr("installing into RAM…") : tr("installing: writing /vendor (do not switch the goggles off until this step ends)…"));
   const commit = await c.g.link.commit(stage, ram, opts.detail);
-  if (!commit.committed) throw new Error(`install failed: ${commit.message}`);
+  if (!commit.committed) throw new Error(tr("install failed: {message}", { message: commit.message }));
   const { dir, installId, previous } = commit.committed;
   if (commit.code !== Code.OK) {
     const error = `${commit.message}; not starting, settling or reverting it`;
@@ -298,7 +299,7 @@ export async function install(g0: LinkGoggles, bundle: Bundle, sel: Selection, o
   }
   opts.written?.();
   log(commit.message);
-  await c.g.link.journal(`${ram ? "RAM install" : "install"} ${plan.dir} (${plan.mods.map((m) => m.manifest.id).join(",")}) by ${opts.client ?? "host"}`);
+  await c.g.link.journal(tr("{value} {dir} ({join}) by {value2}", { value: ram ? "RAM install" : "install", dir: plan.dir, join: plan.mods.map((m) => m.manifest.id).join(","), value2: opts.client ?? "host" }));
 
   // PC apps need the tinkerglass USB mode, which a boot start enters by itself; a host install
   // over ADB enters it here: the new files are in place and no session runs yet. A first install
@@ -310,7 +311,7 @@ export async function install(g0: LinkGoggles, bundle: Bundle, sel: Selection, o
   const oldUi = sessionView(before).ui ?? undefined;
   let switched = false;
   if (switching) {
-    log("switching the running session to the new version…");
+    log(tr("switching the running session to the new version…"));
     try {
       await c.g.link.switchVersion();
       switched = true;
@@ -332,7 +333,7 @@ export async function install(g0: LinkGoggles, bundle: Bundle, sel: Selection, o
   const after = await waitHealthy(c.g, {
     log, timeoutMs: opts.healthTimeoutMs, progress: opts.session, running: opts.running,
     notUi: switched ? oldUi : undefined, dir: plan.dir,
-    reconnect: opts.reconnect && (() => c.relink("health check")),
+    reconnect: opts.reconnect && (() => c.relink(tr("health check"))),
   });
 
   opts.step?.("finish");
@@ -343,7 +344,7 @@ export async function install(g0: LinkGoggles, bundle: Bundle, sel: Selection, o
         log(`boot start had paused after ${failedStarts(before)} starts that never became healthy; this install arms it again`);
       // start at power-on may have been turned off while the check ran (turning it on waits for it)
       const arm = plan.bootStart && (opts.bootStartWanted?.() ?? true);
-      if (plan.bootStart && !arm) log("start at power-on was turned off during the check: leaving it off");
+      if (plan.bootStart && !arm) log(tr("start at power-on was turned off during the check: leaving it off"));
       let settled: string;
       try {
         settled = await (await c.live()).link.settle(dir, installId, arm, opts.detail);
@@ -363,7 +364,7 @@ export async function install(g0: LinkGoggles, bundle: Bundle, sel: Selection, o
       if (previous && !/cleanup failed/.test(settled))
         log(st?.other_versions.includes(previous) ? `kept the previous version ${previous}: a program from it still runs (a later install removes it once idle)`
           : `removed the previous version ${previous}`);
-      log(arm ? "boot start armed: the next normal boot starts the platform" : "boot start off");
+      log(arm ? tr("boot start armed: the next normal boot starts the platform") : tr("boot start off"));
     }
     log(`${plan.dir} is running and healthy`);
     return { ok: true, plan, status: await c.status(), rolledBack: false };
@@ -400,7 +401,7 @@ export async function install(g0: LinkGoggles, bundle: Bundle, sel: Selection, o
  *  status is no evidence. */
 export function bootUnconfirmed(st: TgdStatus | null, arm: boolean): string | null {
   if (st && st.armed === arm) return null;
-  return `requested boot setting not confirmed (boot start ${!st ? "unknown: no status" : st.armed ? "armed" : "off"})`;
+  return tr("requested boot setting not confirmed (boot start {value})", { value: !st ? "unknown: no status" : st.armed ? "armed" : "off" });
 }
 
 /** Remove tinkerglass (`purge`: with settings and data). `left` counts versions still in use,
@@ -409,13 +410,13 @@ export function bootUnconfirmed(st: TgdStatus | null, arm: boolean): string | nu
 export async function uninstall(g: LinkGoggles, purge: boolean, o: SessionOpts): Promise<{ left: number | null; status: TgdStatus | null }> {
   const { log } = o;
   const c = new Conn(g, o);
-  log(`${purge ? "removing tinkerglass, its settings and data" : "removing tinkerglass (settings and data are kept)"}: this writes /vendor, do not switch the goggles off until it ends…`);
+  log(tr("{value}: this writes /vendor, do not switch the goggles off until it ends…", { value: purge ? "removing tinkerglass, its settings and data" : "removing tinkerglass (settings and data are kept)" }));
   if (g.via === "usb" && (await c.status().catch(() => null))?.session.running) await c.stop(log);
   let r;
   try {
     r = await (await c.live()).link.uninstall(purge, o.detail);
   } catch (e) {
-    if (e instanceof LinkError && e.code === Code.NOT_INSTALLED) { log("nothing installed"); return { left: null, status: await c.status().catch(() => null) }; }
+    if (e instanceof LinkError && e.code === Code.NOT_INSTALLED) { log(tr("nothing installed")); return { left: null, status: await c.status().catch(() => null) }; }
     throw e;
   }
   log(`${r.message}; the stock UI is running`);
@@ -435,7 +436,7 @@ export const BOOT_MODES: readonly BootMode[] = ["on", "off", "never"];
 export async function setBootMode(g: LinkGoggles, mode: BootMode, detail?: OnProgress): Promise<string> {
   // a RAM try hides the installed boot rc: arming waits for the real install to be current again
   if (mode === "on" && (await g.status().catch(() => null))?.ram)
-    throw new Error("a temporary install is running: end it first (restart the goggles, or tg dev push --undo), then turn start at power-on on");
+    throw new Error(tr("a temporary install is running: end it first (restart the goggles, or tg dev push --undo), then turn start at power-on on"));
   const m = mode === "on" ? LinkBootMode.ON : mode === "off" ? LinkBootMode.OFF : LinkBootMode.NEVER;
   return (await g.link.setBoot(m, detail)).message;
 }
@@ -445,12 +446,12 @@ export async function setBootMode(g: LinkGoggles, mode: BootMode, detail?: OnPro
 export async function startSession(g: LinkGoggles, o: SessionOpts): Promise<SessionResult> {
   const { log } = o;
   const c = new Conn(g, o);
-  log("starting the mods…");
+  log(tr("starting the mods…"));
   if ((await c.status().catch(() => null))?.session.running) await c.stop(log);
   log(await (await c.live()).link.start(o.detail));
   const s = await waitHealthy(c.g, {
     log, timeoutMs: o.healthTimeoutMs, progress: o.session, running: o.running,
-    reconnect: o.reconnect && (() => c.relink("health check")),
+    reconnect: o.reconnect && (() => c.relink(tr("health check"))),
   });
   return { ok: isHealthy(s), status: s };
 }
@@ -463,12 +464,12 @@ export async function reloadSession(g: LinkGoggles, o: SessionOpts, starting = s
   const ui = sessionView(s).ui;
   if (!s?.session.running || !ui) return starting(g, o);
   const { log } = o;
-  log("reloading the mods…");
+  log(tr("reloading the mods…"));
   await g.link.reload();
   const c = new Conn(g, o);
   const after = await waitHealthy(g, {
     log, timeoutMs: o.healthTimeoutMs, progress: o.session, running: o.running, notUi: ui,
-    reconnect: o.reconnect && (() => c.relink("health check")),
+    reconnect: o.reconnect && (() => c.relink(tr("health check"))),
   });
   return { ok: isHealthy(after) && sessionView(after).ui !== ui, status: after };
 }

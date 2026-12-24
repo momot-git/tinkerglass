@@ -10,6 +10,7 @@
   import { onDestroy, onMount } from "svelte";
   import Listeners from "./Listeners.svelte";
   import { app } from "#web/app.svelte.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import Message from "#web/components/Message.svelte";
   import { startCast, type Cast } from "./cast.ts";
   import type { AccessUnit } from "./h264.ts";
@@ -71,7 +72,7 @@
       ctx.putImageData(img, 0, 0);
       health.shown(ptsUs);
     } catch (e) {
-      note = `cannot show a frame: ${(e as Error).message}`;
+      note = t("cannot show a frame: {error}", { error: (e as Error).message });
     } finally {
       decoding = false;
     }
@@ -81,7 +82,7 @@
     const link = app.g?.link;
     if (!link) return;
     note = "";
-    if (format === "h264" && !h264Ok) { note = H264_UNSUPPORTED; return; }
+    if (format === "h264" && !h264Ok) { note = t(H264_UNSUPPORTED); return; }
     starting = true;
     health.reset();
     refresh();
@@ -95,10 +96,10 @@
         onLog: (l) => app.log(`screencast: ${l}`),
         signal: pending.signal,
       });
-      if (destroyed) { await started.stop("page left"); return; }      // the panel went away while starting
+      if (destroyed) { await started.stop(t("page left")); return; }      // the panel went away while starting
       cast = started;
       info = cast.info;
-      cast.ended.then((why) => { note = `ended: ${why}`; cast = null; info = null; player?.close(); player = null; refresh(); });
+      cast.ended.then((why) => { note = t("ended: {why}", { why }); cast = null; info = null; player?.close(); player = null; refresh(); });
     } catch (e) {
       player?.close();
       player = null;
@@ -109,68 +110,67 @@
       pending = null;
     }
   }
-  const stop = () => cast?.stop("stopped");
+  const stop = () => cast?.stop(t("Stopped"));
   const pick = (f: Format) => { format = f; try { localStorage.setItem(FORMAT_KEY, f); } catch { /* not kept */ } };
-  onDestroy(() => { destroyed = true; clearInterval(tick); pending?.abort(); void cast?.stop("page left"); player?.close(); });
+  onDestroy(() => { destroyed = true; clearInterval(tick); pending?.abort(); void cast?.stop(t("page left")); player?.close(); });
 </script>
 
 {#if app.usbStock && !app.g}
 <div class="stack tight">
   <div class="note warn small">
-    <strong>The goggles are in DJI's USB mode.</strong>
-    <span>Screen Cast needs the tinkerglass USB mode (a power-on start enters it by itself).</span>
+    <strong>{t("The goggles are in DJI's USB mode.")}</strong>
+    <span>{t("Screen Cast needs the tinkerglass USB mode (a power-on start enters it by itself).")}</span>
   </div>
-  <div><button class="primary" onclick={app.switchUsb} disabled={!!app.busy}>{app.busy === "Switching USB" ? "Switching…" : "Switch USB for PC apps"}</button></div>
+  <div><button class="primary" onclick={app.switchUsb} disabled={!!app.busy}>{app.busy === "Switching USB" ? t("Switching…") : t("Switch USB for PC apps")}</button></div>
 </div>
 {:else if app.usbRestart && !app.g}
 <div class="note warn small">
-  <strong>Restart the goggles once to use the new USB mode.</strong>
-  <span>This update changed the USB layout; the goggles still run the previous USB rules until they restart.</span>
+  <strong>{t("Restart the goggles once to use the new USB mode.")}</strong>
+  <span>{t("This update changed the USB layout; the goggles still run the previous USB rules until they restart.")}</span>
 </div>
 {:else}
 <div class="stack tight">
   <p class="small muted">
-    {#if format === "h264"}The goggles' own H.264 liveview: the drone's video with the OSD, as the phone app gets it.{:else}The drone's own camera picture, without OSD or menus, as raw frames (USB 2.0 carries 720×540 at about 28 fps or the full 1440×1080 at about 10).{/if}
+    {#if format === "h264"}{t("The goggles' own H.264 liveview: the drone's video with the OSD, as the phone app gets it.")}{:else}{t("The drone's own camera picture, without OSD or menus, as raw frames (USB 2.0 carries 720×540 at about 28 fps or the full 1440×1080 at about 10).")}{/if}
   </p>
   {#if !cast}
     <div class="row small">
       {#if format !== "h264"}
-      <label>Size
+      <label>{t("Size")}
         <select bind:value={scale} disabled={starting}>
-          <option value={1}>1440×1080 (full)</option>
+          <option value={1}>{t("1440×1080 (full)")}</option>
           <option value={2}>720×540</option>
           <option value={4}>360×270</option>
         </select>
       </label>
-      <label>fps
+      <label>{t("fps")}
         <select bind:value={fps} disabled={starting}>
           {#each [5, 10, 15, 20, 30] as f (f)}<option value={f}>{f}</option>{/each}
         </select>
       </label>
       {/if}
-      <label>Format
+      <label>{t("Format")}
         <select value={format} onchange={(e) => pick(e.currentTarget.value as Format)} disabled={starting}>
-          <option value="h264">H.264 liveview (drone video + OSD)</option>
-          <option value="nv12">Drone camera (no OSD, raw)</option>
+          <option value="h264">{t("H.264 liveview (drone video + OSD)")}</option>
+          <option value="nv12">{t("Drone camera (no OSD, raw)")}</option>
         </select>
       </label>
     </div>
-    <div><button class="primary" onclick={start} disabled={starting || !app.g}>{starting ? "Starting…" : "Start"}</button></div>
+    <div><button class="primary" onclick={start} disabled={starting || !app.g}>{starting ? t("Starting…") : t("Start")}</button></div>
   {:else}
     <div class="row">
-      <button onclick={stop}>Stop</button>
-      {#if info && info.pixfmt !== PIXFMT.H264}<span class="small mono">{info.fps} fps asked</span>{/if}
+      <button onclick={stop}>{t("Stop")}</button>
+      {#if info && info.pixfmt !== PIXFMT.H264}<span class="small mono">{t("{fps} fps asked", { fps: info.fps })}</span>{/if}
     </div>
   {/if}
   {#if format === "h264"}
     <p class="small muted">
-      The encoder is DJI's (H.264 High, 20 Mbit/s cap, a key frame every 30 frames) and runs for the phone app whether or not anyone
-      watches. Nothing outside the media service can change its bitrate, key-frame interval or size, so this panel has no controls for them.
+      {t("The encoder is DJI's (H.264 High, 20 Mbit/s cap, a key frame every 30 frames) and runs for the phone app whether or not anyone watches. Nothing outside the media service can change its bitrate, key-frame interval or size, so this panel has no controls for them.")}
     </p>
   {/if}
   {#if snap}<CastHealth {snap} />{/if}
-  <canvas bind:this={canvas} class:hidden={!cast} aria-label="The goggles' video"></canvas>
-  {#if format === "h264" && !h264Ok && !cast}<div class="small muted">{H264_UNSUPPORTED}</div>{/if}
+  <canvas bind:this={canvas} class:hidden={!cast} aria-label={t("The goggles' video")}></canvas>
+  {#if format === "h264" && !h264Ok && !cast}<div class="small muted">{t(H264_UNSUPPORTED)}</div>{/if}
   {#if note}<div class="small muted"><Message text={note} /></div>{/if}
 </div>
 {/if}

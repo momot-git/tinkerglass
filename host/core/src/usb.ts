@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 /// <reference types="w3c-web-usb" />
 // Enable root ADB over USB with DJI's own DUML command (ported from toolya's
 // WebUSB client). Works with navigator.usb in the browser and with the `usb`
@@ -41,7 +42,7 @@ export interface EnableOpts {
 export class UsbClaimError extends Error {
   readonly reason?: string;
   constructor(reason?: string) {
-    super(`could not claim the goggles' DUML USB interface${reason ? ` (${reason})` : ""} — on Windows Interface 4 needs WinUSB (Zadig), on Linux check the udev rule for 2ca3, or close other programs using the goggles (DJI Assistant 2 on a PC, DJI Fly on an Android phone)`);
+    super(t("could not claim the goggles' DUML USB interface{value} — on Windows Interface 4 needs WinUSB (Zadig), on Linux check the udev rule for 2ca3, or close other programs using the goggles (DJI Assistant 2 on a PC, DJI Fly on an Android phone)", { value: reason ? ` (${reason})` : "" }));
     this.name = "UsbClaimError";
     this.reason = reason;
   }
@@ -50,7 +51,7 @@ export class UsbClaimError extends Error {
 /** The browser's device list was closed without a choice: cancelled, or the goggles were not in it. */
 export class NoDeviceChosenError extends Error {
   constructor() {
-    super("no device chosen");
+    super(t("no device chosen"));
     this.name = "NoDeviceChosenError";
   }
 }
@@ -68,7 +69,7 @@ const reportedId = (raw: string | undefined) => raw ? `id ${JSON.stringify(raw)}
 export class UnknownDeviceError extends Error {
   readonly id: UnknownDevice;
   constructor(id: UnknownDevice) {
-    super(`stopped before enabling ADB: the device is not recognized as supported goggles (it reports ${reportedId(id.raw)})`);
+    super(t("stopped before enabling ADB: the device is not recognized as supported goggles (it reports {value})", { value: reportedId(id.raw) }));
     this.name = "UnknownDeviceError";
     this.id = id;
   }
@@ -181,7 +182,7 @@ async function enableOverBlackbox(usb: USB, d: USBDevice, pipe: Pipe, cfg: Black
     try {
       st = await blackboxStatusExchange(cfg, link, cfg.adb_command, { timeoutMs: 12000, retries: 0 });
     } catch (e) {
-      throw new Error(`could not send the N3 ADB command over USB: ${e instanceof Error ? e.message : String(e)}`);
+      throw new Error(t("could not send the N3 ADB command over USB: {value}", { value: e instanceof Error ? e.message : String(e) }));
     }
     if (st === null || st === 0x00 || st === 0xe8) {
       // The switch usually cuts the reply off, and a status only says that the script ended. The
@@ -194,13 +195,13 @@ async function enableOverBlackbox(usb: USB, d: USBDevice, pipe: Pipe, cfg: Black
       };
       for (const end = Date.now() + switchMs; !gone && Date.now() < end;) { if (await switched()) gone = true; else await sleep(100); }
       if (!gone) throw new Error(st === null
-        ? "the goggles did not switch to ADB: no reply from the command and no USB disconnect; try again"
-        : `the goggles ran the ADB script (status 0x${st.toString(16)}) but stayed in their normal USB mode; turn them off and on, then connect again`);
-      log("the goggles left USB to switch to ADB");
+        ? t("the goggles did not switch to ADB: no reply from the command and no USB disconnect; try again")
+        : t("the goggles ran the ADB script (status 0x{status}) but stayed in their normal USB mode; turn them off and on, then connect again", { status: st.toString(16) }));
+      log(t("the goggles left USB to switch to ADB"));
     } else if (st === 0xd7) {
-      throw new Error("the dji_blackbox exporter was busy; wait a few seconds and try again");
+      throw new Error(t("the dji_blackbox exporter was busy; wait a few seconds and try again"));
     } else {
-      throw new Error(`the goggles did not run the ADB command (status 0x${st.toString(16)}${st === 0xe0 ? ", no handler" : ""})`);
+      throw new Error(t("the goggles did not run the ADB command (status 0x{toString}{value})", { toString: st.toString(16), value: st === 0xe0 ? ", no handler" : "" }));
     }
     return cfg.cmd_id;
   } finally {
@@ -222,7 +223,7 @@ export async function enableAdb(usb: USB, opts: EnableOpts): Promise<EnableResul
 
   if (opts.confirmEnable && !(await opts.confirmEnable())) {
     try { await d.close(); } catch { /* ignore */ }
-    throw new Error("stopped before enabling ADB");
+    throw new Error(t("stopped before enabling ADB"));
   }
 
   const probe = enablePlan(0, []);
@@ -247,7 +248,7 @@ export async function enableAdb(usb: USB, opts: EnableOpts): Promise<EnableResul
   if (!live) {
     try { await d.close(); } catch { /* ignore */ }
     if (claimed === 0) throw new UsbClaimError(claimErr);
-    throw new Error("the chosen device did not answer as goggles do (no DUML handshake) — check that you chose the goggles and not another DJI device, the cable, and that they are switched on");
+    throw new Error(t("the chosen device did not answer as goggles do (no DUML handshake) — check that you chose the goggles and not another DJI device, the cable, and that they are switched on"));
   }
   const detected = detectPlatform(hsDevice);
   const platform = detected ?? targetPlatform();
@@ -264,7 +265,7 @@ export async function enableAdb(usb: USB, opts: EnableOpts): Promise<EnableResul
   log(`firmware ${fw.version ?? "unknown"} on ${fw.platform} (${fw.status})`);
   if (!(await opts.confirmFirmware(fw))) {
     try { await d.close(); } catch { /* ignore */ }
-    throw new Error("stopped before enabling ADB");
+    throw new Error(t("stopped before enabling ADB"));
   }
 
   // goggles without a WMS cmd_id get ADB over dji_blackbox, where the contract has it (Goggles N3)
@@ -279,18 +280,18 @@ export async function enableAdb(usb: USB, opts: EnableOpts): Promise<EnableResul
   } else {
     if (fw.adbCmdId === null) {
       try { await d.close(); } catch { /* ignore */ }
-      throw new Error(`enabling ADB over DUML is not supported on ${fw.platform}`);
+      throw new Error(t("enabling ADB over DUML is not supported on {platform}", { platform: fw.platform }));
     }
     const plan = enablePlan(fw.adbCmdId, opts.allowScan ? fw.scanCmdIds : []);
     log(`enabling ADB (cmd_id 0x${fw.adbCmdId.toString(16)})…`);
     cmdId = await sendUntilGone(usb, d, live, [plan.enable], 5000);
     if (cmdId === null && opts.allowScan && plan.candidates.length) {
-      log("no switch; scanning other cmd_ids (Developer mode)…");
+      log(t("no switch; scanning other cmd_ids (Developer mode)…"));
       cmdId = await sendUntilGone(usb, d, live, plan.candidates, 0);
     }
   }
   try { await d.close(); } catch { /* re-enumerating */ }
-  if (cmdId === null) throw new Error("the goggles did not switch to ADB");
+  if (cmdId === null) throw new Error(t("the goggles did not switch to ADB"));
   log(`ADB enabled (cmd_id 0x${cmdId.toString(16)}); the goggles reconnect in about 5 s`);
   return { alreadyEnabled: false, firmware: fw, deviceName: d.productName, cmdId };
 }

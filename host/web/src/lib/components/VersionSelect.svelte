@@ -2,8 +2,9 @@
   // A dropdown of a mod card (its version, or the repository it comes from), shared by the catalog cards and the detail page.
   import type { Snippet } from "svelte";
   import type { VersionOption } from "#web/mod-catalog.ts";
+  import { t } from "#web/i18n.svelte.ts";
 
-  let { options, value, onchange, disabled = false, note, label = "Version", name = "version" }: {
+  let { options, value, onchange, disabled = false, note, label, name = "version" }: {
     options: VersionOption[];
     value: string;
     onchange?: (value: string) => void;
@@ -16,7 +17,7 @@
 </script>
 
 {#if options.length}
-  <label class="version"><span class="head">{label} {@render note?.()}</span>
+  <label class="version"><span class="head">{label ?? t("Version")} {@render note?.()}</span>
     <select {name} {value} onchange={(event) => onchange?.(event.currentTarget.value)} {disabled}>
       {#each options as option (option.value)}
         <option value={option.value} disabled={option.disabled}>{option.label}</option>

@@ -23,8 +23,9 @@ const CLI = join(TMP, "network");
 before(() => {
   const flags = ["-O1", "-Wall", "-Wextra", "-Werror", "-std=gnu11", "-DTG_WIFI_HOST_TEST", "-I", SDK, "-I", GEN, "-I", SRC];
   const units = readdirSync(SRC).filter((f) => f.endsWith(".c")).map((f) => join(SRC, f));
-  execFileSync("cc", [...flags, "-o", BIN, ...units.filter((f) => !f.endsWith("net_main.c")), join(HERE, "wifi_driver.c")]);
-  execFileSync("cc", [...flags, "-o", CLI, ...units]);
+  const stub = join(HERE, "tgc_stub.c");
+  execFileSync("cc", [...flags, "-o", BIN, ...units.filter((f) => !f.endsWith("net_main.c")), join(HERE, "wifi_driver.c"), stub]);
+  execFileSync("cc", [...flags, "-o", CLI, ...units, stub]);
 });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
@@ -1100,8 +1101,10 @@ test("CLI: down --holder releases only the holder up reported; a replacement lin
 
 test("CLI: a holder that exited but is not reaped (a zombie) is no holder", async () => {
   const e = fakeRoot({ conf: "mode=hotspot\n" });
-  // `network` without arguments exits at once; the shell becomes sleep, which never reaps it
-  const sh = spawn("/bin/sh", ["-c", `"${CLI}" 2>/dev/null & echo $!; exec sleep 10`]);
+  // `network` without arguments exits at once; the shell becomes sleep, which never reaps it.
+  // A short delay in the child lets the shell replace itself with sleep first, so the exiting
+  // network is never reaped by the shell.
+  const sh = spawn("/bin/sh", ["-c", `(sleep 0.2; exec "${CLI}") 2>/dev/null & echo $!; exec sleep 10`]);
   try {
     const zombie = Number(await new Promise<string>((ok) => sh.stdout.once("data", (d) => ok(String(d)))));
     await until("zombie", () => existsSync(`/proc/${zombie}`) && !running(zombie));

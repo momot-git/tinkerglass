@@ -5,16 +5,18 @@
 import { device } from "#core/contract.ts";
 import type { Step } from "#core/install.ts";
 import type { SessionProgress } from "#core/session.ts";
+import { t, t as tr } from "#web/i18n.ts";
 
 export type StepKey = "check" | "prepare" | "upload" | "commit" | "start" | "health";
 
+// Labels are getters so they follow the active locale when read in the UI.
 export const STEPS: { key: StepKey; label: string }[] = [
-  { key: "check", label: "Check the goggles" },
-  { key: "prepare", label: "Prepare" },
-  { key: "upload", label: "Upload the mods" },
-  { key: "commit", label: "Install" },
-  { key: "start", label: "Start the mods" },
-  { key: "health", label: "Check the mods stay up" },
+  { key: "check", get label() { return t("Check the goggles"); } },
+  { key: "prepare", get label() { return t("Prepare"); } },
+  { key: "upload", get label() { return t("Upload the mods"); } },
+  { key: "commit", get label() { return t("Install"); } },
+  { key: "start", get label() { return t("Start the mods"); } },
+  { key: "health", get label() { return t("Check the mods stay up"); } },
 ];
 
 /** Seconds the short steps usually take (a few shell round trips each); `finish` comes after
@@ -137,8 +139,12 @@ export function estimate(t: Timeline, now: number): Estimate {
         if (now_) {
           const left = t.upload.total ? t.upload.total - t.upload.done : total;
           add(left !== null && useRate ? left / useRate : null);
-          if (t.upload.total)
-            detail = `${bytes(t.upload.done)} of ${bytes(t.upload.total)}${rate ? ` · ${bytes(rate)}/s` : " · measuring speed…"}`;
+          if (t.upload.total) {
+            const done = bytes(t.upload.done), total = bytes(t.upload.total);
+            detail = rate
+              ? tr("{done} of {total} · {rate}/s", { done, total, rate: bytes(rate) })
+              : tr("{done} of {total} · measuring speed…", { done, total });
+          }
         } else add(total && useRate ? total / useRate : null);
         break;
       }
@@ -146,15 +152,16 @@ export function estimate(t: Timeline, now: number): Estimate {
         // tgd's start: the stock UI's settle wait (logged, or due after a stop), then the swap
         const left = settle();
         add(left + (now_ ? Math.max(0.5, TYPICAL.start - inStep) : TYPICAL.start));
-        if (now_ && left > 1) detail = `the goggles' menu just restarted: ${Math.ceil(left)} s to settle`;
+        if (now_ && left > 1) detail = tr("the goggles' menu just restarted: {seconds} s to settle", { seconds: Math.ceil(left) });
         break;
       }
       case "health": {
-        if (t.step === "finish") { add(Math.max(0.5, TYPICAL.finish - inStep)); detail = "finishing up"; break; }
+        if (t.step === "finish") { add(Math.max(0.5, TYPICAL.finish - inStep)); detail = tr("finishing up"); break; }
         const h = toHealthy();
         add((h ?? HEALTH_S + POLL_S) + TYPICAL.finish);
-        if (now_) detail = runningEarly && h !== null ? `the mods are running · final check in ${Math.ceil(h)} s`
-          : "the goggles' menu is starting with the mods";
+        if (now_) detail = runningEarly && h !== null
+          ? tr("the mods are running · final check in {seconds} s", { seconds: Math.ceil(h) })
+          : tr("the goggles' menu is starting with the mods");
         break;
       }
     }
@@ -168,7 +175,7 @@ export function estimate(t: Timeline, now: number): Estimate {
   const late = cur === "upload" ? inStep > 30 && rate !== null && rate < 20_000
     : cur === "health" ? (t.step === "finish" ? inStep > SLOW_S.finish : inStep > HEALTH_S + SETTLE_S + 30)
     : cur ? inStep > SLOW_S[cur] : false;
-  const slow = late && label ? `${label} is taking longer than expected` : null;
+  const slow = late && label ? tr("{step} is taking longer than expected", { step: label }) : null;
   return { states, current: cur, fraction, remainingS: remaining, detail: t.writing && t.detail ? t.detail : detail, rate, runningEarly, slow, writing: t.writing };
 }
 
@@ -176,7 +183,7 @@ export function estimate(t: Timeline, now: number): Estimate {
 export function formatRemaining(s: number | null): string | null {
   if (s === null) return null;
   const r = Math.max(1, Math.round(s));
-  if (r < 60) return `${r} s`;
+  if (r < 60) return t("{seconds} s", { seconds: r });
   const m = Math.floor(r / 60), sec = Math.round((r % 60) / 5) * 5;
-  return sec ? `${m} min ${sec} s` : `${m} min`;
+  return sec ? t("{minutes} min {seconds} s", { minutes: m, seconds: sec }) : t("{minutes} min", { minutes: m });
 }

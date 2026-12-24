@@ -1,3 +1,4 @@
+import { t as tr } from "../../core/src/i18n.ts";
 // Finding a Screen Cast bridge on the PC's networks: a UDP `TGD?` to each interface's directed
 // broadcast and to the hotspot's address; a bridge answers `TGD! <ipv4> <port>\n`. The goggles'
 // Wi-Fi chip (sprdwl) sleeps between frames addressed to it and misses broadcasts while it does,
@@ -78,7 +79,7 @@ export async function discover(log: (s: string) => void = () => {}, port: number
       over = true;
       for (const t of timers) clearTimeout(t);
       try { sock.close(); } catch {}
-      if (e instanceof Error) failed(new Error(`discovery: ${e.message}`));
+      if (e instanceof Error) failed(new Error(tr("discovery: {message}", { message: e.message })));
       else done(e);
     };
     // a request that could not go anywhere (no route, no interface) is this PC's failure, not a missing bridge

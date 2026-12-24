@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n.ts";
 // Driving the goggles' console by meaning: tg_ui writes what an open app shows to the run dir
 // (contract files.ui_state, docs/dev.md "Driving the UI"); this reads it, presses keys through the
 // same input devices as `tg dev key`, and waits after every key until the app says it handled it.
@@ -111,8 +112,8 @@ export function parseUiState(text: string, alive = true): UiState | null {
 
 /** The state in a few lines, for people and failure messages. */
 export function describeUi(s: UiState | null): string {
-  if (!s) return "no app has the screen (no UI state: is the session running a build with tg ui support?)";
-  if (!s.open || !s.alive) return `${s.app || "the app"} is closed`;
+  if (!s) return tr("no app has the screen (no UI state: is the session running a build with tg ui support?)");
+  if (!s.open || !s.alive) return tr("{value} is closed", { value: s.app || "the app" });
   if (s.view === "message") return `${s.app}: message "${s.title}"${s.text ? `: ${s.text}` : ""}`;
   const L = [`${s.app}: ${s.path.join(" / ")}  (focus ${s.focus}${s.note ? `, note "${s.note}"${s.noteFailed ? " failed" : ""}` : ""})`];
   if (s.focus === "rail") L.push(...s.rail.map((r, i) => `${i === s.tab ? ">" : " "} [${r.label}]${r.value ? ` ${r.value}` : ""}`));
@@ -147,7 +148,7 @@ export function tokenize(line: string): string[] {
     if (/\s/.test(ch)) { if (cur || any) out.push(cur); cur = ""; any = false; continue; }
     cur += ch;
   }
-  if (q) throw new Error(`unterminated quote in: ${line}`);
+  if (q) throw new Error(tr("unterminated quote in: {line}", { line: line }));
   if (cur || any) out.push(cur);
   return out;
 }
@@ -168,26 +169,26 @@ function field(s: UiState, key: string): string | undefined {
     case "option": return s.modal?.options[s.modal.sel] ?? "";
     case "rail": return s.rail[s.tab]?.label ?? "";
   }
-  throw new Error(`unknown state key "${key}" (path title note focus app view modal sel option rail row:<label>)`);
+  throw new Error(tr("unknown state key \"{key}\" (path title note focus app view modal sel option rail row:<label>)", { key: key }));
 }
 
 /** Why the predicate does not hold, or null when it does. */
 export function checkUi(s: UiState | null, pred: string | string[]): string | null {
   const terms = Array.isArray(pred) ? pred : tokenize(pred);
-  if (!terms.length) throw new Error("empty predicate");
+  if (!terms.length) throw new Error(tr("empty predicate"));
   const fails: string[] = [];
   for (const t of terms) {
     const open = !!s && s.open && s.alive;
     if (t === "open" || t === "closed") { if ((t === "open") !== open) fails.push(`${t}: the app is ${open ? "open" : "closed"}`); continue; }
-    if (t === "modal" || t === "nomodal") { if ((t === "modal") !== !!s?.modal) fails.push(`${t}: ${s?.modal ? `a ${s.modal.kind} is open` : "no modal"}`); continue; }
+    if (t === "modal" || t === "nomodal") { if ((t === "modal") !== !!s?.modal) fails.push(tr("{t}: {value}", { t: t, value: s?.modal ? `a ${s.modal.kind} is open` : "no modal" })); continue; }
     const m = /^(row:.+?|[a-z]+)(!=|=|~)(.*)$/.exec(t);
-    if (!m) throw new Error(`not a predicate term: ${t} (open, closed, modal, nomodal, key=value, key~text, key!=value)`);
+    if (!m) throw new Error(tr("not a predicate term: {t} (open, closed, modal, nomodal, key=value, key~text, key!=value)", { t: t }));
     const [, key, op, want] = m;
     if (!s || !open) { fails.push(`${t}: the app is closed`); continue; }
     const got = field(s, key);
     const eq = got !== undefined && (key === "path" ? norm(got) === norm(want) : valueMatches(got, want));
     const ok = op === "=" ? eq : op === "!=" ? !eq : got !== undefined && norm(got).includes(norm(want));
-    if (!ok) fails.push(`${key} is ${got === undefined ? "(no such row)" : JSON.stringify(got)}`);
+    if (!ok) fails.push(tr("{key} is {value}", { key: key, value: got === undefined ? "(no such row)" : JSON.stringify(got) }));
   }
   return fails.length ? fails.join("; ") : null;
 }
@@ -324,7 +325,7 @@ export function deviceTransport(dev: Device, token = newToken()): UiTransport {
   // no exit code: the answer was cut off (a USB drop), both scripts end in `true`
   const sh = async (cmd: string) => {
     const r = await dev.sh(cmd);
-    if (r.code !== 0) throw new Error(`connection lost (exit ${r.code})`);
+    if (r.code !== 0) throw new Error(tr("connection lost (exit {code})", { code: r.code }));
     return r.out;
   };
   const readOnce = async () => parseRead(await sh(readScript(token)), token);
@@ -377,7 +378,7 @@ export class UiDriver {
   readonly opt: DriverOptions;
   constructor(t: UiTransport, opt: DriverOptions = {}) { this.t = t; this.opt = opt; }
 
-  private fail(msg: string): never { throw new UiError(`${msg}\n${describeUi(this.state)}`, this.state); }
+  private fail(msg: string): never { throw new UiError(tr("{msg}\n{value}", { msg: msg, value: describeUi(this.state) }), this.state); }
 
   async read(): Promise<UiState | null> { return (this.state = await this.t.read()); }
 
@@ -450,7 +451,7 @@ export class UiDriver {
   }
 
   private need(): UiState {
-    if (!this.state || !this.isOpen(this.state)) this.fail("no app of ours has the screen (tg ui open)");
+    if (!this.state || !this.isOpen(this.state)) this.fail(tr("no app of ours has the screen (tg ui open)"));
     return this.state;
   }
 
@@ -459,15 +460,15 @@ export class UiDriver {
     for (let i = 0; i < 6; i++) {
       const s = this.need();
       if (s.view === "pane" && s.focus === "rail" && !s.modal && !s.page) return s;
-      if (s.view !== "pane") this.fail("the app shows a message, not a pane");
+      if (s.view !== "pane") this.fail(tr("the app shows a message, not a pane"));
       await this.press(["BACK"], { guard: false });
     }
-    this.fail("could not get back to the rail");
+    this.fail(tr("could not get back to the rail"));
   }
 
   async back(): Promise<UiState | null> {
     const s = this.need();
-    if (s.view === "pane" && s.focus === "rail" && !s.modal && !s.page) this.fail("on the rail Back closes the console: use close");
+    if (s.view === "pane" && s.focus === "rail" && !s.modal && !s.page) this.fail(tr("on the rail Back closes the console: use close"));
     return this.press(["BACK"], { guard: false });
   }
 
@@ -477,7 +478,7 @@ export class UiDriver {
     await this.toRail();
     await this.press(["BACK"], { guard: false });
     for (let i = 0; i < 50 && this.isOpen(this.state); i++) { await sleep(60); await this.read(); }
-    if (this.isOpen(this.state)) this.fail("the console did not close");
+    if (this.isOpen(this.state)) this.fail(tr("the console did not close"));
     return this.state;
   }
 
@@ -511,7 +512,7 @@ export class UiDriver {
     if (s.focus === "rail") {
       await this.press(["RIGHT"], { guard: false });
       s = this.need();
-      if (s.focus !== "content") this.fail("could not enter the content");
+      if (s.focus !== "content") this.fail(tr("could not enter the content"));
     }
     for (let round = 0; round < 6; round++) {
       s = this.need();
@@ -531,7 +532,7 @@ export class UiDriver {
   /** Navigate by labels: "Mods/Background" is the Mods tab, then OK on the row "Background". */
   async go(path: string): Promise<UiState> {
     const segs = path.split("/").map((p) => p.trim()).filter(Boolean);
-    if (!segs.length) this.fail("empty path");
+    if (!segs.length) this.fail(tr("empty path"));
     let s = this.state && this.isOpen(this.state) ? this.state : await this.open();
     const here = s.view === "pane" && !s.modal ? s.path : [];
     const prefix = here.length <= segs.length && here.every((h, i) => norm(h) === norm(segs[i]));
@@ -663,7 +664,7 @@ export interface StepResult { line: number; cmd: string; ms: number; ok: boolean
 export async function runUiCommand(d: UiDriver, argv: string[], extra: { snap?: (file: string) => Promise<void> } = {}): Promise<string> {
   const [cmd, ...rest] = argv;
   const arg = rest.join(" ");
-  const need = (what: string) => { if (!rest.length) throw new Error(`usage: ${cmd} <${what}>`); };
+  const need = (what: string) => { if (!rest.length) throw new Error(tr("usage: {cmd} <{what}>", { cmd: cmd, what: what })); };
   const timeout = (def: number) => {
     const m = rest.findIndex((r) => r.startsWith("--timeout="));
     if (m < 0) return def;
@@ -682,25 +683,25 @@ export async function runUiCommand(d: UiDriver, argv: string[], extra: { snap?: 
     case "select": need("row"); return describeUi(await d.select(arg));
     case "ok": return describeUi(await d.ok());
     case "set": {
-      if (rest.length < 2) throw new Error("usage: set <row> <value>");
+      if (rest.length < 2) throw new Error(tr("usage: set <row> <value>"));
       return describeUi(await d.set(rest.slice(0, -1).join(" "), rest[rest.length - 1]));
     }
     case "press": {
       const keys = rest.map((k) => k.toUpperCase());
       const bad = keys.filter((k) => !(k in device.keys));
-      if (!keys.length || bad.length) throw new Error(`usage: press <KEY>... (${Object.keys(device.keys).join(", ")})`);
+      if (!keys.length || bad.length) throw new Error(tr("usage: press <KEY>... ({join})", { join: Object.keys(device.keys).join(", ") }));
       return describeUi(await d.press(keys as KeyName[]));
     }
     case "wait": { const t = timeout(5000); need("predicate"); await d.wait(rest, t); return `ok: ${rest.join(" ")}`; }
     case "expect": need("predicate"); await d.expect(rest); return `ok: ${arg}`;
     case "snap":
-      if (!extra.snap) throw new Error("snap is not available here");
+      if (!extra.snap) throw new Error(tr("snap is not available here"));
       need("file.png");
       await extra.snap(rest[0]);
       return rest[0];
     case "sleep": need("ms"); await sleep(Number(rest[0])); return `slept ${rest[0]} ms`;
   }
-  throw new Error(`unknown ui command "${cmd}" (${UI_COMMANDS})`);
+  throw new Error(tr("unknown ui command \"{cmd}\" ({UI_COMMANDS})", { cmd: cmd, UI_COMMANDS: UI_COMMANDS }));
 }
 
 export const UI_COMMANDS = "state open close back home tab go select ok set press wait expect snap sleep";
@@ -715,7 +716,7 @@ export async function runUiScript(d: UiDriver, text: string, log: (s: string) =>
     const t0 = Date.now();
     try {
       const argv = tokenize(line);
-      if (argv[0] === "run") throw new Error("scripts do not nest");
+      if (argv[0] === "run") throw new Error(tr("scripts do not nest"));
       await runUiCommand(d, argv, extra);
       out.push({ line: i + 1, cmd: line, ms: Date.now() - t0, ok: true });
       log(`${String(i + 1).padStart(3)} ok   ${String(Date.now() - t0).padStart(5)} ms  ${line}`);

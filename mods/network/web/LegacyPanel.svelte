@@ -7,6 +7,7 @@
 <script lang="ts">
   // Each field is saved on its own once it passes the program's check (settings.ts); all are live.
   import { app } from "#web/app.svelte.ts";
+  import { i18n, t } from "#web/i18n.svelte.ts";
   import Icon from "#web/components/Icon.svelte";
   import { AP_ADDRESS, BANDS, CHANNELS_5G, DEFAULTS, FALLBACK_COUNTRY, fromConfig, invalid, LIMITS, problems, pskState, toConfig, type Band, type Field, type Network } from "./settings.ts";
 
@@ -30,7 +31,7 @@
     "5": "5 GHz below 5.725 GHz",
     "24": "2.4 GHz only",
   };
-  const refusals = $derived(problems(n));
+  const refusals = $derived.by(() => { void i18n.locale; return problems(n); });
 
   // read again when the settings changed anywhere (the goggles' settings app too); only the latest read
   // of the current connection counts, not one that resolves after a reconnect or a newer read
@@ -64,7 +65,7 @@
   });
 
   const shown = (f: Field) => typed[f] ?? String(n[f]);
-  const error = (f: Field) => (refused[f] && typed[f] !== undefined ? invalid(f, typed[f]) : null);
+  const error = (f: Field) => { void i18n.locale; return refused[f] && typed[f] !== undefined ? invalid(f, typed[f]) : null; };
 
   async function save(f: Field, v: Network[Field]) {
     const values = toConfig({ [f]: v });
@@ -93,88 +94,88 @@
 </script>
 
 <section class="stack net" aria-labelledby="network-settings">
-  <h4 id="network-settings">Network</h4>
-  <label class="small field mode">Mode
+  <h4 id="network-settings">{t("Network")}</h4>
+  <label class="small field mode">{t("Mode")}
     <select id="network-mode" value={n.mode} disabled={locked} onchange={(e) => save("mode", e.currentTarget.value as Network["mode"])}>
-      <option value="hotspot">Hotspot: the goggles host a Wi-Fi network</option>
-      <option value="join">Join: the goggles join your Wi-Fi network</option>
+      <option value="hotspot">{t("Hotspot: the goggles host a Wi-Fi network")}</option>
+      <option value="join">{t("Join: the goggles join your Wi-Fi network")}</option>
     </select>
   </label>
 
-  <p class="small muted">The mode picks the link; the switch at the top of More → tinkerglass → Mods → Network on the goggles turns it on and off. Names and passwords are set here: the goggles have no keyboard.</p>
+  <p class="small muted">{t("The mode picks the link; the switch at the top of More → tinkerglass → Mods → Network on the goggles turns it on and off. Names and passwords are set here: the goggles have no keyboard.")}</p>
 
   {#if n.mode === "hotspot" && psk === "default"}
     <div class="note warn small" role="alert">
       <Icon name="alert" size={18} />
-      <strong>The hotspot password is the public default, <code>{DEFAULTS.ap_psk}</code>.</strong>
-      <span>Anyone nearby who knows it (it is in the README) can join the hotspot. Set your own below.</span>
+      <strong>{t("The hotspot password is the public default,")} <code>{DEFAULTS.ap_psk}</code>.</strong>
+      <span>{t("Anyone nearby who knows it (it is in the README) can join the hotspot. Set your own below.")}</span>
     </div>
   {:else if psk === "open"}
     <div class="note warn small" role="alert">
       <Icon name="alert" size={18} />
-      <strong>No password: {n.mode === "hotspot" ? "an open hotspot" : "an open network"}.</strong>
-      <span>Anyone in range can join it.</span>
+      <strong>{t("No password: {what}.", { what: n.mode === "hotspot" ? t("an open hotspot") : t("an open network") })}</strong>
+      <span>{t("Anyone in range can join it.")}</span>
     </div>
   {/if}
 
   <div class="grid">
-    <label class="small field">{n.mode === "hotspot" ? "Hotspot name" : "Network name"}
+    <label class="small field">{n.mode === "hotspot" ? t("Hotspot name") : t("Network name")}
       <input id="network-ssid" type="text" value={shown(sf)} disabled={locked} autocomplete="off" spellcheck="false"
         aria-invalid={!!error(sf)} oninput={(e) => typing(sf, e.currentTarget.value, false)} onchange={(e) => typing(sf, e.currentTarget.value, true)} />
-      {#if error(sf)}<span class="err">Not saved: {error(sf)}.</span>
-      {:else if refusals[sf] && typed[sf] === undefined}<span class="err">{n.mode === "hotspot" ? "The hotspot" : "The link"} will not start: the name {refusals[sf]}.</span>
-      {:else}<span class="muted">1 to {LIMITS.ssidMax} bytes, no quotes or backslashes.</span>{/if}
+      {#if error(sf)}<span class="err">{t("Not saved: {reason}.", { reason: error(sf)! })}</span>
+      {:else if refusals[sf] && typed[sf] === undefined}<span class="err">{n.mode === "hotspot" ? t("The hotspot will not start: the name {reason}.", { reason: refusals[sf]! }) : t("The link will not start: the name {reason}.", { reason: refusals[sf]! })}</span>
+      {:else}<span class="muted">{t("1 to {max} bytes, no quotes or backslashes.", { max: LIMITS.ssidMax })}</span>{/if}
     </label>
     <div class="field small">
-      <label for="network-psk">{n.mode === "hotspot" ? "Hotspot password" : "Network password"}</label>
+      <label for="network-psk">{n.mode === "hotspot" ? t("Hotspot password") : t("Network password")}</label>
       <div class="row nowrap">
         <input id="network-psk" type={showPsk ? "text" : "password"} value={shown(pf)} disabled={locked} autocomplete="off" spellcheck="false"
           aria-invalid={!!error(pf)} oninput={(e) => typing(pf, e.currentTarget.value, false)} onchange={(e) => typing(pf, e.currentTarget.value, true)} />
-        <button type="button" class="ghost" onclick={() => (showPsk = !showPsk)} aria-pressed={showPsk}>{showPsk ? "Hide" : "Show"}</button>
+        <button type="button" class="ghost" onclick={() => (showPsk = !showPsk)} aria-pressed={showPsk}>{showPsk ? t("Hide") : t("Show")}</button>
       </div>
-      {#if error(pf)}<span class="err">Not saved: {error(pf)}.</span>
-      {:else}<span class="muted">{LIMITS.pskMin} to {LIMITS.pskMax} ASCII characters, no quotes or backslashes; empty: an open network.</span>{/if}
+      {#if error(pf)}<span class="err">{t("Not saved: {reason}.", { reason: error(pf)! })}</span>
+      {:else}<span class="muted">{t("{min} to {max} ASCII characters, no quotes or backslashes; empty: an open network.", { min: LIMITS.pskMin, max: LIMITS.pskMax })}</span>{/if}
     </div>
     {#if n.mode === "hotspot"}
-      <label class="small field"><span>5 GHz hotspot</span>
+      <label class="small field"><span>{t("5 GHz hotspot")}</span>
         <input id="network-hotspot-5g" type="checkbox" checked={n.hotspot_5g} disabled={locked} onchange={(e) => save("hotspot_5g", e.currentTarget.checked)} />
       </label>
       {#if n.hotspot_5g}
-        <label class="small field">5 GHz channel
+        <label class="small field">{t("5 GHz channel")}
           <select id="network-channel-5g" value={n.channel_5g} disabled={locked} onchange={(e) => save("channel_5g", e.currentTarget.value)}>
             {#each CHANNELS_5G as c (c)}<option value={c}>{c}</option>{/each}
           </select>
-          {#if refusals.channel_5g}<span class="err">The hotspot will not start: channel {n.channel_5g} {refusals.channel_5g}.</span>{/if}
+          {#if refusals.channel_5g}<span class="err">{t("The hotspot will not start: channel {channel} {reason}.", { channel: n.channel_5g, reason: refusals.channel_5g! })}</span>{/if}
         </label>
       {:else}
-        <label class="small field">2.4 GHz channel
+        <label class="small field">{t("2.4 GHz channel")}
           <select id="network-channel" value={n.channel} disabled={locked} onchange={(e) => save("channel", Number(e.currentTarget.value))}>
             {#each channels as c (c)}<option value={c}>{c}</option>{/each}
           </select>
-          {#if refusals.channel}<span class="err">The hotspot will not start: channel {n.channel} {refusals.channel}.</span>{/if}
+          {#if refusals.channel}<span class="err">{t("The hotspot will not start: channel {channel} {reason}.", { channel: n.channel, reason: refusals.channel! })}</span>{/if}
         </label>
       {/if}
-      <label class="small field">Hotspot country
+      <label class="small field">{t("Hotspot country")}
         <input id="network-country" type="text" maxlength="2" value={shown("country")} disabled={locked} autocomplete="off" spellcheck="false"
           aria-invalid={!!error("country")} oninput={(e) => typing("country", e.currentTarget.value, false)} onchange={(e) => typing("country", e.currentTarget.value, true)} />
-        {#if error("country")}<span class="err">Not saved: {error("country")}.</span>{/if}
-        {#if refusals.country}<span class="err">The saved country {refusals.country}.</span>{/if}
-        <span class="muted">Empty uses {FALLBACK_COUNTRY}. Use the country where the goggles are and check local rules for outdoor use.</span>
+        {#if error("country")}<span class="err">{t("Not saved: {reason}.", { reason: error("country")! })}</span>{/if}
+        {#if refusals.country}<span class="err">{t("The saved country {reason}.", { reason: refusals.country! })}</span>{/if}
+        <span class="muted">{t("Empty uses {fallback}. Use the country where the goggles are and check local rules for outdoor use.", { fallback: FALLBACK_COUNTRY })}</span>
       </label>
     {:else}
-      <label class="small field">Join band
+      <label class="small field">{t("Join band")}
         <select id="network-band" value={n.band} disabled={locked} onchange={(e) => save("band", e.currentTarget.value as Band)}>
-          {#each BANDS as b (b)}<option value={b}>{BAND_TEXT[b]}</option>{/each}
+          {#each BANDS as b (b)}<option value={b}>{t(BAND_TEXT[b])}</option>{/each}
         </select>
-        <span class="muted">A DJI O3 sends video on 5.725 to 5.850 GHz and listens on 2.4 GHz: choose 5 GHz channels 36 to 48 while flying.</span>
+        <span class="muted">{t("A DJI O3 sends video on 5.725 to 5.850 GHz and listens on 2.4 GHz: choose 5 GHz channels 36 to 48 while flying.")}</span>
       </label>
     {/if}
   </div>
 
   <p class="small muted">
-    Switch it on at the top of More → tinkerglass → Mods → Network on the goggles (the same switch turns it off; the page says why when it does not connect); Screen Cast then streams over it. These settings apply at once: a link that is up comes up again with them.
-    {#if n.mode === "hotspot"}The goggles' address on their hotspot is <span class="mono">{AP_ADDRESS}</span>.{:else}The goggles' address is given by your network (your router lists it).{/if}
-    Watch Screen Cast with <code>tg screencast --discover</code>; its stream has no password, so anyone on this network can watch it.
+    {t("Switch it on at the top of More → tinkerglass → Mods → Network on the goggles (the same switch turns it off; the page says why when it does not connect); Screen Cast then streams over it. These settings apply at once: a link that is up comes up again with them.")}
+    {#if n.mode === "hotspot"}{t("The goggles' address on their hotspot is")} <span class="mono">{AP_ADDRESS}</span>.{:else}{t("The goggles' address is given by your network (your router lists it).")}{/if}
+    {t("Watch Screen Cast with")} <code>tg screencast --discover</code>{t("; its stream has no password, so anyone on this network can watch it.")}
   </p>
 </section>
 

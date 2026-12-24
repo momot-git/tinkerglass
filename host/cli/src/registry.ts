@@ -1,9 +1,10 @@
+import { getLocale, isLocale, t as tr } from "../../core/src/i18n.ts";
 // Command tree of `tg`, built on Commander. Command modules add their commands to `program`, `dev` and `mod` with
 // `.command(name)`, declare their options and arguments on them and run through `act`; Commander parses, validates and prints the per-command help.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Command, CommanderError, InvalidArgumentError, Option } from "commander";
+import { Argument, Command, CommanderError, Help, InvalidArgumentError, Option } from "commander";
 
 /** Set by the npm package's build (host/release/pack-npm.mjs): this file is the compiled CLI, which carries its own bundle and site. */
 declare const TG_PACKAGED: boolean | undefined;
@@ -25,7 +26,7 @@ export function ghRepo(repo?: string): string[] {
 
 /** Commands that build or generate need a checkout; the device commands work from an install. */
 export function requireCheckout(what: string): void {
-  if (INSTALLED) throw new Error(`${what} needs a checkout: git clone https://github.com/tinkerglass-org/tinkerglass && cd tinkerglass && pnpm install, then pnpm tg …`);
+  if (INSTALLED) throw new Error(tr("{what} needs a checkout: git clone https://github.com/tinkerglass-org/tinkerglass && cd tinkerglass && pnpm install, then pnpm tg …", { what: what }));
 }
 
 export type Out = (human: string, data?: unknown) => void;
@@ -43,7 +44,7 @@ export interface Run<O = object> {
 class Exit extends Error {
   code: number;
   constructor(code: number) {
-    super(`exit ${code}`);
+    super(tr("exit {code}", { code: code }));
     this.code = code;
   }
 }
@@ -61,12 +62,36 @@ function output(json: boolean): Out {
   });
 }
 
+/** Commander's generated "(env: …, default: …)" labels; descriptions themselves are already translated at the call site. */
+function localizeHelpExtras(text: string): string {
+  const sep = getLocale() === "zh" ? "" : " ";
+  return text
+    .replace(/(^|\()choices: /g, `$1${tr("choices:")}${sep}`)
+    .replace(/(^|, |\()default: /g, `$1${tr("default:")}${sep}`)
+    .replace(/(^|, |\()preset: /g, `$1${tr("preset:")}${sep}`)
+    .replace(/(^|, |\()env: /g, `$1${tr("env:")}${sep}`);
+}
+
 export const program = new Command("tg")
-  .description("tinkerglass CLI (Node >= 24). Device commands use a USB link interface first, falling back to ADB.")
-  .version(packageVersion())
-  .option("--json", "write machine-readable output")
+  .description(tr("tinkerglass CLI (Node >= 24). Device commands use a USB link interface first, falling back to ADB."))
+  .version(packageVersion(), "-V, --version", tr("output the version number"))
+  .option("--json", tr("write machine-readable output"))
+  .addOption(new Option("--lang <locale>", tr("output language: en or zh (default: TG_LANG or the system locale)")).argParser((v) => {
+    if (!isLocale(v)) throw new InvalidArgumentError(tr("language must be en or zh"));
+    return v;
+  }))
   .enablePositionalOptions()   // options end at the command: `dev shell ls -la` must reach the shell untouched
-  .configureHelp({ showGlobalOptions: true, sortSubcommands: true })
+  .configureHelp({
+    showGlobalOptions: true,
+    sortSubcommands: true,
+    styleTitle: (title) => tr(title),
+    optionDescription(this: Help, option: Option) {
+      return localizeHelpExtras(Help.prototype.optionDescription.call(this, option));
+    },
+    argumentDescription(this: Help, argument: Argument) {
+      return localizeHelpExtras(Help.prototype.argumentDescription.call(this, argument));
+    },
+  })
   .configureOutput({
     outputError: () => {},   // run reports errors itself, as JSON with --json
     writeOut: (text) => {
@@ -77,10 +102,10 @@ export const program = new Command("tg")
   .exitOverride();
 
 /** `tg mod …`: the marketplace. */
-export const mod = program.command("mod").description("mod marketplace commands");
+export const mod = program.command("mod").description(tr("mod marketplace commands"));
 
 /** `tg dev …`: building, trying and testing tinkerglass itself. */
-export const dev = program.command("dev").description("develop tinkerglass: build this tree, try it in RAM, drive the goggles, test")
+export const dev = program.command("dev").description(tr("develop tinkerglass: build this tree, try it in RAM, drive the goggles, test"))
   .enablePositionalOptions();   // `dev shell` passes its command's options through only below a positional parent
 
 /** What builds or generates from the sources. */
@@ -99,7 +124,7 @@ program.hook("preAction", (_, action) => {
     for (const o of cmd.options) {
       const name = o.attributeName(), value = cmd.getOptionValue(name);
       if (o.required && !EMPTY_OK.has(o) && cmd.getOptionValueSource(name) === "cli" && (value === "" || Array.isArray(value) && !value.length))
-        action.error(`error: option '${o.flags}' argument '' is invalid. must not be empty`, { code: "commander.invalidArgument" });
+        action.error(tr("option '{flags}' argument '' is invalid. must not be empty", { flags: o.flags }), { code: "commander.invalidArgument" });
     }
 });
 
@@ -123,7 +148,7 @@ export function int(min = Number.MIN_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER
   const range = lo && hi ? ` from ${min} to ${max}` : lo ? ` of at least ${min}` : hi ? ` of at most ${max}` : "";
   return (v: string): number => {
     const n = Number(v);
-    if (!v.trim() || !Number.isInteger(n) || n < min || n > max) throw new InvalidArgumentError(`must be an integer${range}`);
+    if (!v.trim() || !Number.isInteger(n) || n < min || n > max) throw new InvalidArgumentError(tr("must be an integer{range}", { range: range }));
     return n;
   };
 }
@@ -132,7 +157,7 @@ export function int(min = Number.MIN_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER
 export function oneOf<T extends number>(values: readonly T[]) {
   return (v: string): T => {
     const hit = v.trim() ? values.find((x) => x === Number(v)) : undefined;
-    if (hit === undefined) throw new InvalidArgumentError(`Allowed choices are ${values.join(", ")}.`);
+    if (hit === undefined) throw new InvalidArgumentError(tr("Allowed choices are {join}.", { join: values.join(", ") }));
     return hit;
   };
 }
@@ -140,22 +165,22 @@ export function oneOf<T extends number>(values: readonly T[]) {
 /** Options of a command that talks to the goggles. */
 export interface DeviceOpts { adb?: boolean; serial?: string; verbose?: boolean }
 
-export const serialOption = () => new Option("--serial <serial>", "ADB device to use (implies --adb)").env("ANDROID_SERIAL");
+export const serialOption = () => new Option("--serial <serial>", tr("ADB device to use (implies --adb)")).env("ANDROID_SERIAL");
 
 export function deviceOptions(c: Command): Command {
   return c
-    .option("--adb", "use ADB instead of a USB link interface")
+    .option("--adb", tr("use ADB instead of a USB link interface"))
     .addOption(serialOption())
-    .option("--verbose", "show every step");
+    .option("--verbose", tr("show every step"));
 }
 
 /** Options of a command that reads from a bundle or pull request instead of this tree. */
 export interface BundleOpts { bundle?: string; pr?: number; repo?: string }
 
 export function bundleOptions(c: Command, { repo = false } = {}): Command {
-  c.addOption(new Option("--bundle <zip>", "use this bundle instead of building this tree").conflicts("pr"));
-  c.addOption(new Option("--pr <n>", "use the bundle of this pull request").argParser(int(1)).conflicts("bundle"));
-  if (repo) c.option("--repo <owner/name>", "the repository of --pr");
+  c.addOption(new Option("--bundle <zip>", tr("use this bundle instead of building this tree")).conflicts("pr"));
+  c.addOption(new Option("--pr <n>", tr("use the bundle of this pull request")).argParser(int(1)).conflicts("bundle"));
+  if (repo) c.option("--repo <owner/name>", tr("the repository of --pr"));
   return c;
 }
 
@@ -166,7 +191,11 @@ function prepare(): void {
   prepared = true;
   const walk = (c: Command) => {
     c.helpCommand(false);
-    if (c !== program) c.addOption(new Option("--json").hideHelp());
+    c.helpOption("-h, --help", tr("display help for command"));
+    if (c !== program) {
+      c.addOption(new Option("--json").hideHelp());
+      c.addOption(new Option("--lang <locale>").hideHelp());
+    }
     c.commands.forEach(walk);
   };
   walk(program);
@@ -220,7 +249,41 @@ function inspectArgv(argv: string[]): Inspected {
 function switchWithValue(msg: string, cmd: Command): string | undefined {
   const name = /^unknown option '(--[^'=]+)=/.exec(msg)?.[1];
   const known = name && optionsOf(cmd).find((o) => o.long === name);
-  return known && !known.required && !known.optional ? `${name} takes no value` : undefined;
+  return known && !known.required && !known.optional ? tr("{name} takes no value", { name }) : undefined;
+}
+
+/** Commander builds its own error text (and help headers) in English; translate those phrases without touching structured values. */
+function localizeCommanderMessage(msg: string): string {
+  if (getLocale() !== "zh") return msg;
+  let m: RegExpExecArray | null;
+  if ((m = /^unknown option '([^']+)'(?:\n\(Did you mean (one of )?(.+)\?\))?$/s.exec(msg))) {
+    const base = tr("unknown option '{option}'", { option: m[1] });
+    if (!m[3]) return base;
+    const hint = m[2] ? tr("Did you mean one of {list}?", { list: m[3] }) : tr("Did you mean {suggestion}?", { suggestion: m[3] });
+    return `${base}\n(${hint})`;
+  }
+  if ((m = /^option '([^']+)' argument missing$/.exec(msg))) return tr("option '{flags}' argument missing", { flags: m[1] });
+  if ((m = /^missing required argument '([^']+)'$/.exec(msg))) return tr("missing required argument '{name}'", { name: m[1] });
+  if ((m = /^required option '([^']+)' not specified$/.exec(msg))) return tr("required option '{flags}' not specified", { flags: m[1] });
+  if ((m = /^option '([^']+)' value '(.*)' from env '([^']+)' is invalid\.\s*(.*)$/s.exec(msg)))
+    return tr("option '{flags}' value '{value}' from env '{env}' is invalid. {reason}", { flags: m[1], value: m[2], env: m[3], reason: m[4] }).trimEnd();
+  if ((m = /^option '([^']+)' argument '(.*)' is invalid\.\s*(.*)$/s.exec(msg)))
+    return tr("option '{flags}' argument '{value}' is invalid. {reason}", { flags: m[1], value: m[2], reason: m[3] }).trimEnd();
+  if ((m = /^command-argument value '(.*)' is invalid for argument '([^']+)'\.\s*(.*)$/s.exec(msg)))
+    return tr("command-argument value '{value}' is invalid for argument '{name}'. {reason}", { value: m[1], name: m[2], reason: m[3] }).trimEnd();
+  if ((m = /^(option '[^']+'|environment variable '[^']+') cannot be used with (option '[^']+'|environment variable '[^']+')$/.exec(msg))) {
+    const side = (s: string) => {
+      const x = /^(option|environment variable) '([^']+)'$/.exec(s)!;
+      return x[1] === "option" ? tr("option '{flags}'", { flags: x[2] }) : tr("environment variable '{name}'", { name: x[2] });
+    };
+    return tr("{a} cannot be used with {b}", { a: side(m[1]), b: side(m[2]) });
+  }
+  if ((m = /^too many arguments(?: for '([^']+)')?\. Expected (\d+) arguments? but got (\d+)\.$/.exec(msg))) {
+    const vars = { expected: m[2], s: m[2] === "1" ? "" : "s", received: m[3] };
+    return m[1] ? tr("too many arguments for '{cmd}'. Expected {expected} argument{s} but got {received}.", { cmd: m[1], ...vars }) : tr("too many arguments. Expected {expected} argument{s} but got {received}.", vars);
+  }
+  if ((m = /^unknown command '([^']+)'/.exec(msg))) return tr("unknown command '{unknown}'", { unknown: m[1] });
+  return msg;
 }
 
 /** Parse and run one command line; resolves to the exit code. `out` replaces the standard output of the command. */
@@ -230,12 +293,12 @@ export async function run(argv: string[], out?: Out): Promise<number> {
   const found = inspectArgv(argv);
   const json = jsonOutput = found.json;
   try {
-    // Commander shows help before it checks the command name: `tg nonsense --help` must fail like `tg nonsense`
+    // Commander shows help before it checks the command name, and its error text is English: `tg nonsense --help` must fail like `tg nonsense`.
     if (found.unknown && argv.slice(0, argv.indexOf("--") < 0 ? undefined : argv.indexOf("--")).some((a) => a === "--help" || a === "-h"))
-      throw new CommanderError(1, "commander.unknownCommand", `unknown command '${found.unknown}'`);
-    if (found.swallowing) throw new CommanderError(1, "commander.optionMissingArgument", `option '${found.swallowing.flags}' argument missing`);
+      throw new CommanderError(1, "commander.unknownCommand", tr("unknown command '{unknown}'", { unknown: found.unknown }));
+    if (found.swallowing) throw new CommanderError(1, "commander.optionMissingArgument", tr("option '{flags}' argument missing", { flags: found.swallowing.flags }));
     if (found.stray)
-      throw new Error(`${found.stray.split("=")[0]} after the remote command would be part of the shell command: put it before the command, or write -- before the command to pass it on`);
+      throw new Error(tr("{value} after the remote command would be part of the shell command: put it before the command, or write -- before the command to pass it on", { value: found.stray.split("=")[0] }));
     await program.parseAsync(argv, { from: "user" });
     return 0;
   } catch (e) {
@@ -246,9 +309,10 @@ export async function run(argv: string[], out?: Out): Promise<number> {
     // a mistyped `--psk=SECRET` or `--show-psk SECRET` must not echo the secret
     let msg = (switchWithValue(raw, found.cmd) ?? raw).replace(/(too many arguments.* but got \d+): .*$/s, "$1.");
     for (const a of argv) if (a.startsWith("-") && a.includes("=")) msg = msg.split(a).join(a.slice(0, a.indexOf("=")));
+    msg = localizeCommanderMessage(msg);
     // with --stdout the frames own stdout, here as in the command's own errors
-    if (found.cmd.name() === "screencast" && argv.includes("--stdout")) process.stderr.write(`error: ${msg}\n`);
-    else output(json)(`error: ${msg}`, { ok: false, error: msg });
+    if (found.cmd.name() === "screencast" && argv.includes("--stdout")) process.stderr.write(tr("error: {msg}\n", { msg: msg }));
+    else output(json)(tr("error: {msg}", { msg }), { ok: false, error: msg });
     return e instanceof CommanderError && e.code === "commander.unknownCommand" ? 2 : 1;
   } finally {
     capture = undefined;

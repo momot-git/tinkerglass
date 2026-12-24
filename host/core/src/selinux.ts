@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // SELinux for host connections: goggles that booted stock are made permissive by the host's own
 // server (core.link --socket) before it serves, through the kernel's enforce byte (docs/safety.md,
 // I8); it refuses to serve when that does not take. The Goggles N3 stay enforcing, and their server
@@ -10,8 +11,8 @@ import type { Device } from "./device.ts";
  *  server may not run tgd in the session's domain, remount /vendor, write /cache or reach our tree). */
 export const stayedEnforcing = (fw: FirmwareInfo | undefined) =>
   `SELinux stays enforcing: ${fw && fw.platform !== targetPlatform() ? `${platformName(fw.platform)} ` : ""}firmware ${fw?.version ?? "unknown"} has no known selinux_state address, ` +
-  "so tinkerglass cannot switch it to permissive and does not work with these goggles. " +
-  (fw?.status === "supported" ? "Restart the goggles and connect again."
+  t("so tinkerglass cannot switch it to permissive and does not work with these goggles. ") +
+  (fw?.status === "supported" ? t("Restart the goggles and connect again.")
     : `It is tested on firmware ${fw?.latest ?? "?"}: update the goggles to it with DJI Fly, or wait for a tinkerglass that knows this firmware.`);
 
 /** The host's server refused to serve: SELinux stayed enforcing (it said `enforcing`, exit 3). */

@@ -311,19 +311,20 @@ static void draw(tg_ui *ui, const state_t *s, int focus, const char *search_note
     snprintf(band, sizeof band, "%c", LETTER[s->band]);
     snprintf(ch, sizeof ch, "%d", s->channel + 1);
     snprintf(fr, sizeof fr, "%d", MHZ[s->band][s->channel]);
-    tile(ui, T_SEARCH, focus == T_SEARCH, "SEARCH", search_note ? search_note : "Scan", NULL,
+    tile(ui, T_SEARCH, focus == T_SEARCH, tgc_tr("SEARCH"), search_note ? tgc_tr(search_note) : tgc_tr("Scan"), NULL,
          search_note ? C_PENDING : C_VALUE, 0, 0, 0);
-    tile(ui, T_BAND, focus == T_BAND, "BAND", band, NULL, pending ? C_PENDING : C_VALUE, focus == T_BAND, 0, 0);
-    tile(ui, T_CHANNEL, focus == T_CHANNEL, "CHANNEL", ch, NULL, pending ? C_PENDING : C_VALUE, focus == T_CHANNEL, 0, 0);
+    tile(ui, T_BAND, focus == T_BAND, tgc_tr("BAND"), band, NULL, pending ? C_PENDING : C_VALUE, focus == T_BAND, 0, 0);
+    tile(ui, T_CHANNEL, focus == T_CHANNEL, tgc_tr("CHANNEL"), ch, NULL, pending ? C_PENDING : C_VALUE, focus == T_CHANNEL, 0, 0);
     /* what OK would tune, or what the last OK did */
-    if (apply_note) tile(ui, T_FREQ, 0, "FREQUENCY", apply_note, NULL, C_PENDING, 0, 0, 0);
-    else tile(ui, T_FREQ, 0, pending ? "OK TO TUNE" : "FREQUENCY", fr, "MHz", pending ? C_PENDING : C_VALUE, 0, 0, 0);
+    if (apply_note) tile(ui, T_FREQ, 0, tgc_tr("FREQUENCY"), tgc_tr(apply_note), NULL, C_PENDING, 0, 0, 0);
+    else tile(ui, T_FREQ, 0, tgc_tr(pending ? "OK TO TUNE" : "FREQUENCY"), fr, "MHz", pending ? C_PENDING : C_VALUE, 0, 0, 0);
     /* the signal: its level, and green with a picture, amber with a carrier only */
     char sig[16], cap[32];
     const uint32_t col = s->video ? C_GOOD : s->link ? C_PENDING : C_DIM;
     if (s->has_status && s->link) snprintf(sig, sizeof sig, "%d", s->signal_db);
     else snprintf(sig, sizeof sig, "--");
-    snprintf(cap, sizeof cap, s->has_status && s->link && s->standard[0] ? "SIGNAL · %s" : "SIGNAL", s->standard);
+    snprintf(cap, sizeof cap, "%s", s->has_status && s->link && s->standard[0]
+             ? tgc_tr_fmt("SIGNAL · %s", s->standard) : tgc_tr("SIGNAL"));
     tile(ui, T_SIGNAL, 0, cap, sig, s->has_status && s->link ? "dB" : NULL, s->link ? C_VALUE : C_DIM, 0, 56, 0);
     const int level = !s->link ? 0 : s->sync >= 90 ? 5 : s->sync >= 70 ? 4 : s->sync >= 45 ? 3 : s->sync >= 20 ? 2 : 1;
     bars(ui, tile_x(T_SIGNAL) + 16, BAR_Y + PAD + TILE_H - BARS_LIFT, level, col);

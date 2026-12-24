@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -18,10 +19,10 @@ const base64url = (bytes: Buffer) => bytes.toString("base64url");
 async function discover(fetcher: typeof fetch, issuer: string): Promise<{ authorize: string; token: string }> {
   const response = await fetcher(`${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`,
     { redirect: "error", signal: AbortSignal.timeout(30_000) });
-  if (!response.ok) throw new Error(`the identity provider answered HTTP ${response.status}`);
+  if (!response.ok) throw new Error(t("the identity provider answered HTTP {status}", { status: response.status }));
   const config = await response.json() as Record<string, unknown>;
   if (typeof config.authorization_endpoint !== "string" || typeof config.token_endpoint !== "string")
-    throw new Error("the identity provider's configuration is incomplete");
+    throw new Error(t("the identity provider's configuration is incomplete"));
   return { authorize: config.authorization_endpoint, token: config.token_endpoint };
 }
 
@@ -37,14 +38,14 @@ function listen(state: string, timeoutMs: number): Promise<{ server: Server; red
       const received = url.searchParams.get("code");
       const ok = !problem && !!received && url.searchParams.get("state") === state;
       response.writeHead(ok ? 200 : 400, { "content-type": "text/plain; charset=utf-8" })
-        .end(ok ? "Signed in. You can close this tab and return to the terminal.\n" : "Sign-in failed. Return to the terminal.\n");
+        .end(ok ? t("Signed in. You can close this tab and return to the terminal.\n") : t("Sign-in failed. Return to the terminal.\n"));
       if (ok) finish(received!);
-      else fail(new Error(problem ? `sign-in failed: ${problem}` : "the sign-in response did not match this request"));
+      else fail(new Error(problem ? t("sign-in failed: {problem}", { problem: problem }) : t("the sign-in response did not match this request")));
     });
     server.once("error", rejectServer);
     server.listen(0, "127.0.0.1", () => {
       const { port } = server.address() as AddressInfo;
-      const timer = setTimeout(() => fail(new Error("timed out waiting for the sign-in")), timeoutMs);
+      const timer = setTimeout(() => fail(new Error(t("timed out waiting for the sign-in"))), timeoutMs);
       void code.then(() => clearTimeout(timer), () => clearTimeout(timer));
       resolveServer({ server, redirect: `http://localhost:${port}/auth/callback`, code });
     });
@@ -80,9 +81,9 @@ export async function interactiveIdToken(options: OidcOptions): Promise<string> 
     });
     const body = await response.json().catch(() => ({})) as Record<string, unknown>;
     if (!response.ok || typeof body.id_token !== "string")
-      throw new Error(`the identity provider refused the sign-in${typeof body.error_description === "string" ? `: ${body.error_description}` : ""}`);
+      throw new Error(t("the identity provider refused the sign-in{value}", { value: typeof body.error_description === "string" ? `: ${body.error_description}` : "" }));
     const claims = JSON.parse(Buffer.from(body.id_token.split(".")[1] ?? "", "base64url").toString("utf8")) as Record<string, unknown>;
-    if (claims.nonce !== nonce) throw new Error("the identity token answers a different sign-in request");
+    if (claims.nonce !== nonce) throw new Error(t("the identity token answers a different sign-in request"));
     return body.id_token;
   } finally {
     server.close();

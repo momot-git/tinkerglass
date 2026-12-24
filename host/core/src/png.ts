@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // Minimal PNG encoder (8-bit RGBA, filter 0): screenshots (`tg dev snap`) and the web app's
 // icons, which are drawn at build time without an image library. Works in Node and browsers.
 import { zlibSync } from "fflate";
@@ -15,7 +16,7 @@ export function crc32(b: Uint8Array): number {
 }
 
 export function encodePng(w: number, h: number, rgba: Uint8Array): Uint8Array<ArrayBuffer> {
-  if (rgba.length !== w * h * 4) throw new Error(`png: ${rgba.length} bytes for ${w}x${h} RGBA`);
+  if (rgba.length !== w * h * 4) throw new Error(t("png: {length} bytes for {w}x{h} RGBA", { length: rgba.length, w: w, h: h }));
   const raw = new Uint8Array((w * 4 + 1) * h);   // each row: filter byte 0, then the pixels
   for (let y = 0; y < h; y++) raw.set(rgba.subarray(y * w * 4, (y + 1) * w * 4), y * (w * 4 + 1) + 1);
   const ihdr = new Uint8Array(13);

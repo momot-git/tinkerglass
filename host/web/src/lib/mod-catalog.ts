@@ -5,6 +5,7 @@ import { modSource, type ModSource } from "#core/mod/source.ts";
 import type { InstalledMod } from "#core/mod/installed.ts";
 import { isTrusted, matchesTrust, TRUST_POLICY, type ModTrust, type TrustRole } from "#core/mod/trust.ts";
 import { gt, prerelease, rcompare, satisfies, valid } from "semver";
+import { t } from "#web/i18n.ts";
 
 export type ListedMod =
   | { kind: "local"; mod: { id: string; directory: string; manifest?: Manifest } }
@@ -26,12 +27,12 @@ export function versionOptions(
 ): VersionOption[] {
   const latest = releases.find((mod) => mod.yanked === undefined && !prerelease(mod.version));
   const options = releases.map((mod): VersionOption => {
-    const notes = [mod === latest ? "latest" : "", isInstalled(mod) ? "installed" : ""].filter(Boolean);
+    const notes = [mod === latest ? t("latest") : "", isInstalled(mod) ? t("installed") : ""].filter(Boolean);
     const variants = releases.filter((other) => other.tag === mod.tag).map(goggles);
     const variant = variants.length < 2 ? "" : ` · ${goggles(mod) && new Set(variants).size === variants.length ? goggles(mod) : mod.sha256}`;
     return { value: modVariantKey(mod), label: `v${mod.version}${notes.length ? ` (${notes.join(", ")})` : ""}${variant}` };
   });
-  if (local) options.push({ value: LOCAL_VERSION, label: local.manifest ? `v${local.manifest.version} (local)` : "Local checkout" });
+  if (local) options.push({ value: LOCAL_VERSION, label: local.manifest ? t("v{version} (local)", { version: local.manifest.version }) : t("Local checkout") });
   return options;
 }
 
@@ -96,7 +97,7 @@ export function compatibleManifest(manifest: Manifest, platform: string, firmwar
   if (manifest.schema === 2) return !manifest.firmware || manifest.firmware.includes(firmware);
   if (!satisfies(sdk, manifest.sdk)) return false;
   const normalized = firmware.split(".").map((part) => String(Number(part))).join(".");
-  if (!valid(normalized)) throw new Error("The connected goggles have an invalid firmware version.");
+  if (!valid(normalized)) throw new Error(t("The connected goggles have an invalid firmware version."));
   return supportsFirmware(manifest, platform, firmware);
 }
 
@@ -251,7 +252,7 @@ export function filterMods(
 }
 
 export const maturityLabel = (maturity: ModMaturity) =>
-  maturity === "eol" ? "End of Life" : maturity[0].toUpperCase() + maturity.slice(1);
+  maturity === "eol" ? t("End of Life") : t(maturity[0].toUpperCase() + maturity.slice(1));
 
 /** Repositories of the mods preselected on the first installation. */
 export const DEFAULT_MODS = [

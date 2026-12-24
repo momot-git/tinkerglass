@@ -7,6 +7,7 @@
   import { predicateLabel, predicateNote, provenanceView } from "#web/attestation-view.ts";
   import { highlightJson } from "#web/json-highlight.ts";
   import type { ModSource } from "#core/mod/source.ts";
+  import { t } from "#web/i18n.svelte.ts";
 
   type Item = { statement: AttestationStatement; verdict: AttestationVerdict; roles: TrustRole[]; githubId?: number };
   let { digest, source, id, archiveUrl, repoUrl, tag }: {
@@ -37,14 +38,13 @@
 </script>
 
 <section class="card section">
-  <h2>Attestations</h2>
-  {#if loading}<p class="small muted" role="status">Loading and verifying attestations…</p>
+  <h2>{t("Attestations")}</h2>
+  {#if loading}<p class="small muted" role="status">{t("Loading and verifying attestations…")}</p>
   {:else if error}<p role="alert">{error}</p>
-  {:else if !items.length}<p class="small muted">No attestations are stored for this archive.</p>
+  {:else if !items.length}<p class="small muted">{t("No attestations are stored for this archive.")}</p>
   {:else}
     <p class="small muted">
-      Verified in this browser against the Sigstore public-good trust root: the signature, the certificate chain, the
-      transparency log entry, and who signed it. A mod is trusted when it was built in the tinkerglass organization or a maintainer vouches for it. This shows who built the archive and from what, not that the mod is safe.
+      {t("Verified in this browser against the Sigstore public-good trust root: the signature, the certificate chain, the transparency log entry, and who signed it. A mod is trusted when it was built in the tinkerglass organization or a maintainer vouches for it. This shows who built the archive and from what, not that the mod is safe.")}
     </p>
     <div class="list">
     {#each items as { statement, verdict, roles, githubId }, i (i)}
@@ -52,7 +52,7 @@
       <details class="att" class:failed={!verdict.verified} open={!verdict.verified}>
         <summary>
           <span class="caret" aria-hidden="true"></span>
-          <h3 title={predicateNote(statement.predicateType, verdict.identity)}>{predicateLabel(statement.predicateType)}</h3>
+          <h3 title={t(predicateNote(statement.predicateType, verdict.identity) ?? "")}>{t(predicateLabel(statement.predicateType))}</h3>
           <span class="meta">
             {#if view.repo}<span>{view.repo.name}</span>{/if}
             {#if view.ref}<span>{view.ref.name}</span>{/if}
@@ -60,15 +60,15 @@
           </span>
           <span class="badges">
             {#if verdict.verified}
-              <span class="badge ok" title="Signature, certificate chain and transparency log verified"><VerifiedBadge size={13} /> Verified</span>
+              <span class="badge ok" title={t("Signature, certificate chain and transparency log verified")}><VerifiedBadge size={13} /> {t("Verified")}</span>
             {:else}
-              <span class="badge bad"><Icon name="alert" size={13} /> Not verified</span>
+              <span class="badge bad"><Icon name="alert" size={13} /> {t("Not verified")}</span>
             {/if}
-            {#each roles as role (role)}<span class="badge ok">{TRUST_LABELS[role]}</span>{/each}
-            {#if verdict.verified && !roles.length}<span class="badge bad" title="Valid signature, but not by this repository's workflow, the organization or a maintainer">Unrecognized signer</span>{/if}
-            {#if verdict.signedAt}<time class="badge neutral" title="Signed" datetime={verdict.signedAt.toISOString()}>{when(verdict.signedAt)}</time>{/if}
+            {#each roles as role (role)}<span class="badge ok">{t(TRUST_LABELS[role])}</span>{/each}
+            {#if verdict.verified && !roles.length}<span class="badge bad" title={t("Valid signature, but not by this repository's workflow, the organization or a maintainer")}>{t("Unrecognized signer")}</span>{/if}
+            {#if verdict.signedAt}<time class="badge neutral" title={t("Signed")} datetime={verdict.signedAt.toISOString()}>{when(verdict.signedAt)}</time>{/if}
             {#if repoUrl}<a class="badge neutral link" href={githubId ? `${repoUrl}/attestations/${githubId}` : `${repoUrl}/attestations`}
-              title={githubId ? "Open this attestation on GitHub" : "Open the repository's attestations on GitHub"}><Icon name="github" size={13} /> GitHub ↗</a>{/if}
+              title={githubId ? t("Open this attestation on GitHub") : t("Open the repository's attestations on GitHub")}><Icon name="github" size={13} /> GitHub ↗</a>{/if}
           </span>
         </summary>
 
@@ -77,64 +77,64 @@
           <div class="panes">
             {#if view.repo}
               <section class="pane">
-                <h4>Source</h4>
+                <h4>{t("Source")}</h4>
                 <a class="ref" href={view.repo.url}><Icon name="github" size={16} /> {view.repo.name}</a>
                 <div class="chips">
                   {#if view.ref}
-                    {#if view.ref.url}<a class="chip" href={view.ref.url} title={`Open ${view.ref.kind} on GitHub`}><span class="kind">{view.ref.kind}</span> {view.ref.name}</a>
-                    {:else}<span class="chip"><span class="kind">{view.ref.kind}</span> {view.ref.name}</span>{/if}
+                    {#if view.ref.url}<a class="chip" href={view.ref.url} title={t("Open {kind} on GitHub", { kind: t(view.ref.kind) })}><span class="kind">{t(view.ref.kind)}</span> {view.ref.name}</a>
+                    {:else}<span class="chip"><span class="kind">{t(view.ref.kind)}</span> {view.ref.name}</span>{/if}
                   {/if}
                   {#if view.commit}
-                    {#if view.commit.url}<a class="chip" href={view.commit.url} title="Open commit on GitHub"><span class="kind">commit</span> <span class="mono">{view.commit.short}</span></a>
-                    {:else}<span class="chip"><span class="kind">commit</span> <span class="mono">{view.commit.short}</span></span>{/if}
+                    {#if view.commit.url}<a class="chip" href={view.commit.url} title={t("Open commit on GitHub")}><span class="kind">{t("commit")}</span> <span class="mono">{view.commit.short}</span></a>
+                    {:else}<span class="chip"><span class="kind">{t("commit")}</span> <span class="mono">{view.commit.short}</span></span>{/if}
                   {/if}
-                  {#if view.visibility}<span class="chip"><span class="kind">visibility</span> {view.visibility}</span>{/if}
+                  {#if view.visibility}<span class="chip"><span class="kind">{t("visibility")}</span> {view.visibility}</span>{/if}
                 </div>
               </section>
             {/if}
 
             {#each statement.subjects as subject}
               <section class="pane wide">
-                <h4>Subject</h4>
-                {#if archiveUrl && subject.sha256 === digest}<a class="ref" href={archiveUrl} title="Download"><Icon name="file" size={16} /> {subject.name ?? "archive"}</a>
-                {:else}<span class="ref"><Icon name="file" size={16} /> {subject.name ?? "archive"}</span>{/if}
+                <h4>{t("Subject")}</h4>
+                {#if archiveUrl && subject.sha256 === digest}<a class="ref" href={archiveUrl} title={t("Download")}><Icon name="file" size={16} /> {subject.name ?? t("archive")}</a>
+                {:else}<span class="ref"><Icon name="file" size={16} /> {subject.name ?? t("archive")}</span>{/if}
                 <div class="chips"><span class="chip hash" title="SHA-256"><span class="kind">sha256</span> <span class="mono">{subject.sha256}</span></span></div>
               </section>
             {/each}
 
             {#if view.workflow || view.run || view.trigger || view.runner}
               <section class="pane">
-                <h4>Build by</h4>
+                <h4>{t("Build by")}</h4>
                 {#if view.workflow}
                   {#if view.workflow.url}<a class="ref mono" href={view.workflow.url}>{view.workflow.name}</a>
                   {:else}<span class="ref mono">{view.workflow.name}</span>{/if}
                 {/if}
                 <div class="chips">
-                  {#if view.trigger}<span class="chip" title="Triggering event"><span class="kind">trigger</span> {view.trigger}</span>{/if}
-                  {#if view.runner}<span class="chip" class:warn={view.runner.selfHosted}><span class="kind">runner</span> {view.runner.label}</span>{/if}
-                  {#if view.buildType}<span class="chip"><span class="kind">type</span> {view.buildType}</span>{/if}
-                  {#if view.run}<a class="chip" href={view.run.url}><span class="kind">run</span> {view.run.label} ↗</a>{/if}
+                  {#if view.trigger}<span class="chip" title={t("Triggering event")}><span class="kind">{t("trigger")}</span> {view.trigger}</span>{/if}
+                  {#if view.runner}<span class="chip" class:warn={view.runner.selfHosted}><span class="kind">{t("runner")}</span> {t(view.runner.label)}</span>{/if}
+                  {#if view.buildType}<span class="chip"><span class="kind">{t("type")}</span> {t(view.buildType)}</span>{/if}
+                  {#if view.run}<a class="chip" href={view.run.url}><span class="kind">{t("run")}</span> {view.run.label} ↗</a>{/if}
                 </div>
               </section>
             {/if}
 
             {#if view.signer || view.issuer || verdict.identity?.subject}
               <section class="pane">
-                <h4>Signed by</h4>
+                <h4>{t("Signed by")}</h4>
                 {#if view.signer}<a class="ref mono" href={view.signer.url}>{view.signer.name}</a>
                 {:else if verdict.identity?.subject}<span class="ref">{verdict.identity.subject}</span>{/if}
                 <div class="chips">
-                  {#if view.signer}<span class="chip" title="Version (commit or tag) of the signing workflow"><span class="kind">version</span> <span class="mono">{view.signer.version.length > 20 ? view.signer.version.slice(0, 7) : view.signer.version}</span></span>{/if}
-                  {#if view.issuer}<span class="chip" title="Identity provider that vouched for the signer"><span class="kind">issuer</span> {view.issuer}</span>{/if}
+                  {#if view.signer}<span class="chip" title={t("Version (commit or tag) of the signing workflow")}><span class="kind">{t("version")}</span> <span class="mono">{view.signer.version.length > 20 ? view.signer.version.slice(0, 7) : view.signer.version}</span></span>{/if}
+                  {#if view.issuer}<span class="chip" title={t("Identity provider that vouched for the signer")}><span class="kind">{t("issuer")}</span> {view.issuer}</span>{/if}
                   {#if verdict.logIndex !== undefined}<a class="chip" href={`https://search.sigstore.dev/?logIndex=${verdict.logIndex}`}
-                    title="Look up the signature in the Rekor transparency log"><span class="kind">log</span> {verdict.logIndex} ↗</a>{/if}
+                    title={t("Look up the signature in the Rekor transparency log")}><span class="kind">{t("log")}</span> {verdict.logIndex} ↗</a>{/if}
                 </div>
               </section>
             {/if}
           </div>
 
           <details class="stmt">
-            <summary>Statement</summary>
+            <summary>{t("Statement")}</summary>
             <pre><code>{#each highlightJson(statement.predicate) as token}<span class={token.kind}>{token.text}</span>{/each}</code></pre>
           </details>
         </div>

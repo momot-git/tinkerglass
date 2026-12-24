@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // Install planner: bundle + selection → the staging tree, the device index and
 // the generated menu file. Pure (no device access), shared by web and CLI.
 import { requireBundleFor, sha256Hex, type Bundle, type BundleMod, type FileEntry } from "./bundle.ts";
@@ -20,15 +21,15 @@ export interface Resolved {
 
 /** Schema 2 adds required modules; schema 3 validates the selected set. */
 export function resolveSelection(bundle: Bundle, wanted: string[], firmware: string | null, platform: string = targetPlatform()): Resolved {
-  if (valid(bundle.meta.sdk) !== bundle.meta.sdk) throw new Error(`invalid mod SDK version ${bundle.meta.sdk}`);
+  if (valid(bundle.meta.sdk) !== bundle.meta.sdk) throw new Error(t("invalid mod SDK version {sdk}", { sdk: bundle.meta.sdk }));
   const byId = new Map(bundle.meta.mods.map((m) => [m.manifest.id, m]));
-  if (byId.size !== bundle.meta.mods.length) throw new Error("duplicate mod id in bundle");
+  if (byId.size !== bundle.meta.mods.length) throw new Error(t("duplicate mod id in bundle"));
   const chosen = new Set<string>(bundle.meta.mods.filter((m) => isCore(m.manifest.id)).map((m) => m.manifest.id));
   const warnings: string[] = [];
   const add = (id: string, why: string) => {
     if (chosen.has(id)) return;
     const m = byId.get(id);
-    if (!m) throw new Error(`${why}: no mod "${id}" in this bundle`);
+    if (!m) throw new Error(t("{why}: no mod \"{id}\" in this bundle", { why: why, id: id }));
     chosen.add(id);
     if (m.manifest.schema === 2)
       for (const r of m.manifest.requires ?? []) add(r, `${id} requires ${r}`);
@@ -38,22 +39,22 @@ export function resolveSelection(bundle: Bundle, wanted: string[], firmware: str
     const m = byId.get(id)!.manifest;
     if (m.schema === 2) {
       for (const c of m.conflicts ?? [])
-        if (chosen.has(c)) throw new Error(`${id} conflicts with ${c}; choose one`);
+        if (chosen.has(c)) throw new Error(t("{id} conflicts with {c}; choose one", { id: id, c: c }));
       continue;
     }
     if (!satisfies(bundle.meta.sdk, m.sdk))
-      throw new Error(`${id} requires mod SDK ${m.sdk}; selected ${bundle.meta.sdk}`);
+      throw new Error(t("{id} requires mod SDK {sdk}; selected {sdk2}", { id: id, sdk: m.sdk, sdk2: bundle.meta.sdk }));
     for (const [required, range] of Object.entries(m.requires ?? {})) {
-      if (!chosen.has(required)) throw new Error(`${id} requires ${required} ${range}; select it first`);
+      if (!chosen.has(required)) throw new Error(t("{id} requires {required} {range}; select it first", { id: id, required: required, range: range }));
       const version = byId.get(required)!.manifest.version;
       if (!valid(version) || !satisfies(version, range))
-        throw new Error(`${id} requires ${required} ${range}; selected ${version}`);
+        throw new Error(t("{id} requires {required} {range}; selected {version}", { id: id, required: required, range: range, version: version }));
     }
     for (const [conflict, range] of Object.entries(m.conflicts ?? {})) {
       if (!chosen.has(conflict)) continue;
       const version = byId.get(conflict)!.manifest.version;
-      if (!valid(version)) throw new Error(`${conflict}: invalid SemVer version ${version}`);
-      if (satisfies(version, range)) throw new Error(`${id} conflicts with ${conflict} ${version} (${range})`);
+      if (!valid(version)) throw new Error(t("{conflict}: invalid SemVer version {version}", { conflict: conflict, version: version }));
+      if (satisfies(version, range)) throw new Error(t("{id} conflicts with {conflict} {version} ({range})", { id: id, conflict: conflict, version: version, range: range }));
     }
   }
   const mods = [...chosen].map((id) => byId.get(id)!);
@@ -61,13 +62,11 @@ export function resolveSelection(bundle: Bundle, wanted: string[], firmware: str
     if (modMaturity(m.manifest) === "eol") warnings.push(`${m.manifest.name} is end-of-life and no longer maintained`);
     if (m.manifest.schema === 3) {
       if (!supportsPlatform(m.manifest, platform))
-        throw new Error(`${m.manifest.name} is not compatible with ${platform}; supported: ${
-          Object.entries(m.manifest.platforms).map(([p, range]) => `${p} ${range}`).join(", ")}`);
+        throw new Error(t("{name} is not compatible with {platform}; supported: {join}", { name: m.manifest.name, platform: platform, join: Object.entries(m.manifest.platforms).map(([p, range]) => `${p} ${range}`).join(", ") }));
       if (firmware === null)
         warnings.push(`${m.manifest.name}: platform/firmware compatibility cannot be checked without a firmware version`);
       else if (!supportsFirmware(m.manifest, platform, firmware))
-        throw new Error(`${m.manifest.name} is not compatible with ${platform} firmware ${firmware}; supported: ${
-          Object.entries(m.manifest.platforms).map(([p, range]) => `${p} ${range}`).join(", ")}`);
+        throw new Error(t("{name} is not compatible with {platform} firmware {firmware}; supported: {join}", { name: m.manifest.name, platform: platform, firmware: firmware, join: Object.entries(m.manifest.platforms).map(([p, range]) => `${p} ${range}`).join(", ") }));
     } else {
       const fw = m.manifest.firmware;
       if (fw && firmware && !fw.includes(firmware))
@@ -119,7 +118,7 @@ export function menuText(mods: BundleMod[]): string {
   // core.menu holds this many entries, core ones included, and drops the rest (the console's own
   // among them, or a row of a mod's page); the menu service's C entries take what is left
   if (rows.length > device.limits.menu_entries)
-    throw new Error(`${rows.length} menu entries in this selection; the goggles' menu holds ${device.limits.menu_entries}`);
+    throw new Error(t("{length} menu entries in this selection; the goggles' menu holds {menu_entries}", { length: rows.length, menu_entries: device.limits.menu_entries }));
   rows.sort((a, b) => a.prio - b.prio);
   return rows.map((r) => r.line + "\n").join("");
 }
@@ -195,7 +194,7 @@ export async function makePlan(bundle: Bundle, sel: Selection, firmware: string 
   const files: StageFile[] = [];
   const take = (e: FileEntry) => {
     const data = bundle.files.get(e.path);
-    if (!data) throw new Error(`bundle lacks ${e.path}`);
+    if (!data) throw new Error(t("bundle lacks {path}", { path: e.path }));
     files.push({ path: e.path, data, entry: e });
   };
   for (const e of bundle.meta.runtime.files) take(e);
@@ -216,8 +215,8 @@ export async function makePlan(bundle: Bundle, sel: Selection, firmware: string 
     const data = new TextEncoder().encode(JSON.stringify(m.manifest));
     files.push({ path, data, entry: { path, sha256: await sha256Hex(data), size: data.length, mode: "0644", label: "file" } });
   }
-  if (files.length > device.limits.max_files) throw new Error("install exceeds device file limit");
-  if (files.some((f) => f.path.length > device.limits.max_path)) throw new Error("install path exceeds device limit");
+  if (files.length > device.limits.max_files) throw new Error(t("install exceeds device file limit"));
+  if (files.some((f) => f.path.length > device.limits.max_path)) throw new Error(t("install path exceeds device limit"));
   files.sort((a, b) => a.path.localeCompare(b.path));
 
   const idHash = await sha256Hex(new TextEncoder().encode(files.map((f) => `${f.path} ${f.entry.sha256}\n`).join("")));

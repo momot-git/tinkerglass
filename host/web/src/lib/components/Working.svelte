@@ -4,6 +4,7 @@
   // The estimate is lib/progress.ts: measured where it can be, "estimating" where it can't.
   import { onDestroy } from "svelte";
   import { app } from "#web/app.svelte.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import { STEPS, estimate, formatRemaining } from "#web/progress.ts";
   import Icon from "./Icon.svelte";
   import ReportButtons from "./ReportButtons.svelte";
@@ -46,14 +47,14 @@
 {#if tl && est && slim}
   <div class="slim" role="status" bind:this={box}>
     <span class="spin"></span>
-    <strong>Making sure the mods stay up</strong>
-    <span class="time" bind:this={time}>{left ? `about ${left} left` : "estimating…"}</span>
+    <strong>{t("Making sure the mods stay up")}</strong>
+    <span class="time" bind:this={time}>{left ? t("about {left} left", { left }) : t("estimating…")}</span>
     <span class="bar-s"><span style="width: {Math.round(fraction * 100)}%"></span></span>
-    <span class="why">The buttons unlock when this is done. If a mod crashes before then, {app.op?.kind === "update" || app.op?.kind === "downgrade" ? "the previous version comes back by itself" : "the goggles go back to their normal menu"}.</span>
+    <span class="why">{t("The buttons unlock when this is done. If a mod crashes before then,")} {app.op?.kind === "update" || app.op?.kind === "downgrade" ? t("the previous version comes back by itself.") : t("the goggles go back to their normal menu.")}</span>
   </div>
 {:else if tl && est}
   <div class="working card" class:compact aria-busy="true" bind:this={card}>
-    <div class="ring" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)} aria-label="Progress">
+    <div class="ring" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)} aria-label={t("Progress")}>
       <svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true">
         <circle cx="60" cy="60" r={R} class="track" />
         <circle cx="60" cy="60" r={R} class="bar" stroke-dasharray={C} stroke-dashoffset={C * (1 - fraction)} />
@@ -61,27 +62,27 @@
       </svg>
       <div class="center">
         <span class="pct">{Math.round(fraction * 100)}<small>%</small></span>
-        <span class="left">{left ? `about ${left} left` : "estimating…"}</span>
+        <span class="left">{left ? t("about {left} left", { left }) : t("estimating…")}</span>
       </div>
     </div>
 
     <div class="side">
       <div class="stack tight">
-        <span class="eyebrow">{verb}</span>
-        <h2>{app.op?.title ?? app.busy ?? "Working"}…</h2>
+        <span class="eyebrow">{t(verb)}</span>
+        <h2>{app.op?.title ?? app.busy ?? t("Working")}…</h2>
         {#if !compact}
           <!-- the one dangerous write, in the line the caution always has: nothing appears to
                push the steps down (the compact card has no such line, so it gets a note) -->
           <p class="small caution" class:warn={est.writing} role={est.writing ? "status" : undefined}>
-            {#if est.writing}<strong>Writing to the goggles now.</strong> {WRITE_WARN}{:else}<span class="muted">Keep the goggles plugged in. Their screen goes dark for a moment while the menu restarts.</span>{/if}
+            {#if est.writing}<strong>{t("Writing to the goggles now.")}</strong> {t(WRITE_WARN)}{:else}<span class="muted">{t("Keep the goggles plugged in. Their screen goes dark for a moment while the menu restarts.")}</span>{/if}
           </p>
         {/if}
       </div>
       {#if est.writing && compact}
-        <p class="note warn small" role="status"><strong>Writing to the goggles now.</strong> {WRITE_WARN}</p>
+        <p class="note warn small" role="status"><strong>{t("Writing to the goggles now.")}</strong> {t(WRITE_WARN)}</p>
       {/if}
       {#if est.slow}
-        <p class="note small" role="status">{est.slow}. It goes on by itself; the details below say what the goggles do.</p>
+        <p class="note small" role="status">{est.slow}. {t("It goes on by itself; the details below say what the goggles do.")}</p>
       {/if}
       <ol class="steps">
         {#each steps as s (s.key)}
@@ -91,7 +92,7 @@
               {#if st === "done"}<Icon name="check" size={14} />{:else if st === "now"}<span class="spin"></span>{/if}
             </span>
             <span class="label">
-              {s.label}
+              {t(s.label)}
               <!-- one line under the current step, also while it has nothing to say: the card keeps its height -->
               {#if st === "now"}
                 <span class="detail">
@@ -107,7 +108,7 @@
       </ol>
       {#if !compact}
         <div class="row">
-          <button class="link small" onclick={() => (showLog = !showLog)} aria-expanded={showLog}>{showLog ? "Hide" : "Show"} details</button>
+          <button class="link small" onclick={() => (showLog = !showLog)} aria-expanded={showLog}>{showLog ? t("Hide details") : t("Show details")}</button>
           <ReportButtons />
         </div>
         {#if showLog}<pre class="log">{app.lines.slice(-30).join("\n")}</pre>{/if}

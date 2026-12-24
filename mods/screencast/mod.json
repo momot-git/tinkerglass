@@ -19,7 +19,7 @@
   "build": {
     "bins": {
       "screencast_bridge": {
-        "src": ["bridge/screencast_bridge.c", "bridge/liveview.c", "bridge/drone.c", "bridge/mdc.c", "bridge/net.c", "bridge/net_ask.c"],
+        "src": ["bridge/screencast_bridge.c", "bridge/liveview.c", "bridge/drone.c", "bridge/mdc.c", "bridge/net.c", "bridge/net_ask.c", "../../device/runtime/common/tgc.c"],
         "libs": ["dl", "m"]
       }
     }

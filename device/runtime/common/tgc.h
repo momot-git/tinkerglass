@@ -13,6 +13,7 @@
 #include <sys/types.h>
 
 #include "tg_contract.h"
+#include "tgc_i18n.h"
 
 #define TGC_PATH_MAX 512
 

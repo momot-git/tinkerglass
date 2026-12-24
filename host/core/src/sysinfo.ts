@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n.ts";
 // Memory and storage of the goggles: /proc/meminfo and the mounts' space, read through the control
 // protocol (goggles.ts); `df` text (parseDf) only for made-up states.
 
@@ -93,15 +94,15 @@ export function parseSystemInfo(out: string): SystemInfo {
 /** What a partition holds, "" for one we do not know. Seen on a Goggles 3; /vendor and /data are worded for the N3 too. */
 export function storagePurpose(mount: string): string {
   switch (mount) {
-    case "/data": return "Settings and data of DJI and the mods";
-    case "/vendor": return "Radio firmware, drivers and mods";
-    case "/system": return "DJI's software, read-only and always nearly full";
-    case "/cache": return "Scratch space for firmware updates";
-    case "/blackbox": return "DJI's flight and system logs";
-    case "/blackbox/upgrade": return "Staged firmware updates";
-    case "/cali": return "Radio calibration";
-    case "/factory_data": return "Factory data of these goggles";
-    case "/mnt/media_rw/emulated": return "Internal recordings";
+    case "/data": return tr("Settings and data of DJI and the mods");
+    case "/vendor": return tr("Radio firmware, drivers and mods");
+    case "/system": return tr("DJI's software, read-only and always nearly full");
+    case "/cache": return tr("Scratch space for firmware updates");
+    case "/blackbox": return tr("DJI's flight and system logs");
+    case "/blackbox/upgrade": return tr("Staged firmware updates");
+    case "/cali": return tr("Radio calibration");
+    case "/factory_data": return tr("Factory data of these goggles");
+    case "/mnt/media_rw/emulated": return tr("Internal recordings");
     default: return "";
   }
 }

@@ -1,3 +1,5 @@
+English | [简体中文](zh-CN/safety.md)
+
 # Safety
 
 The goggles have no recovery partition and no known way to reflash them. "Bricked" means they no

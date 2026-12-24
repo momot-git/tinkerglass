@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import proxyContract from "../../../../contract/mod-proxy.json" with { type: "json" };
 import { decodeStatement, GITHUB_ACTIONS_ISSUER, verifyAttestation, type AttestationVerdict } from "../sigstore.ts";
 import { VOUCH_PREDICATE } from "../sigstore-sign.ts";
@@ -65,25 +66,25 @@ export const matchesTrust = (trust: ModTrust, filter: TrustFilter): boolean =>
   filter === "all" || trust[filter];
 
 export const TRUST_LABELS: Record<TrustRole, string> = {
-  org: "Built by tinkerglass",
-  maintainer: "Trusted by maintainers",
-  provenance: "Built by GitHub Actions",
+  get org() { return t("Built by tinkerglass"); },
+  get maintainer() { return t("Trusted by maintainers"); },
+  get provenance() { return t("Built by GitHub Actions"); },
 };
 
 export function trustSummary(trust: ModTrust): string {
   const roles = (["org", "maintainer", "provenance"] as const).filter((role) => trust[role]);
-  return roles.length ? roles.map((role) => TRUST_LABELS[role]).join(", ") : "no verified attestation";
+  return roles.length ? roles.map((role) => TRUST_LABELS[role]).join(t(", ")) : t("no verified attestation");
 }
 
 /** Why a mod is, or is not, trusted: for a tooltip. */
 export function trustReason(trust: ModTrust, attestations: number | null = null): string {
   const reasons: string[] = [];
-  if (trust.org) reasons.push(`built by GitHub Actions in the ${TRUST_POLICY.org} organization`);
-  if (trust.maintainer) reasons.push("attested by a tinkerglass maintainer");
-  if (isTrusted(trust)) return `Trusted: ${reasons.join("; ")}`;
-  const found = attestations ? `${attestations} ${attestations === 1 ? "attestation" : "attestations"}, but none` : "no attestation";
-  const built = trust.provenance ? "; it was built by GitHub Actions from its own repository" : "";
-  return `Not trusted: ${found} from the ${TRUST_POLICY.org} organization or a tinkerglass maintainer${built}`;
+  if (trust.org) reasons.push(t("built by GitHub Actions in the {org} organization", { org: TRUST_POLICY.org }));
+  if (trust.maintainer) reasons.push(t("attested by a tinkerglass maintainer"));
+  if (isTrusted(trust)) return t("Trusted: {reasons}", { reasons: reasons.join(t("; ")) });
+  const found = attestations ? t("{attestations} {value}, but none", { attestations: attestations, value: attestations === 1 ? "attestation" : "attestations" }) : t("no attestation");
+  const built = trust.provenance ? t("; it was built by GitHub Actions from its own repository") : t("");
+  return t("Not trusted: {found} from the {org} organization or a tinkerglass maintainer{built}", { found: found, org: TRUST_POLICY.org, built: built });
 }
 
 function githubRepository(url: string | undefined): { owner: string; repo: string } | undefined {
@@ -135,12 +136,12 @@ export async function assessTrust(
   for (const { bundle } of bundles) {
     const { verdict, roles } = await assessBundle(bundle, source, tag, digest, policy);
     for (const role of roles) trust[role] = true;
-    if (!verdict.verified) reasons.push(verdict.error ?? "not verified");
+    if (!verdict.verified) reasons.push(verdict.error ?? t("not verified"));
     else if (!roles.includes("org") && !roles.includes("maintainer")) {
-      const signer = verdict.identity?.repository ?? verdict.identity?.subject ?? verdict.identity?.issuer ?? "an unknown signer";
+      const signer = verdict.identity?.repository ?? verdict.identity?.subject ?? verdict.identity?.issuer ?? t("an unknown signer");
       reasons.push(roles.length
-        ? `built by ${signer} itself, which is neither in ${policy.org} nor a maintainer's`
-        : `signed by ${signer}, which is neither ${source.url}@${tag} nor a maintainer`);
+        ? t("built by {signer} itself, which is neither in {org} nor a maintainer's", { signer: signer, org: policy.org })
+        : t("signed by {signer}, which is neither {url}@{tag} nor a maintainer", { signer: signer, url: source.url, tag: tag }));
     }
   }
   return { trust, reasons };
@@ -150,6 +151,8 @@ export class UntrustedModError extends Error {}
 
 /** The error for an archive none of whose attestations make it trusted. */
 export function untrustedError(source: ModSource, tag: string, reasons: readonly string[]): UntrustedModError {
-  return new UntrustedModError(`${source.url}@${tag} is not trusted (${reasons.join("; ") || "no attestation stored"}); `
-    + `by default only mods built in ${TRUST_POLICY.org} or trusted by maintainers are allowed`);
+  const why = reasons.length ? reasons.join(t("; ")) : t("no attestation stored");
+  return new UntrustedModError(t("{url}@{tag} is not trusted ({reasons}); by default only mods built in {org} or trusted by maintainers are allowed", {
+    url: source.url, tag: tag, reasons: why, org: TRUST_POLICY.org,
+  }));
 }

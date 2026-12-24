@@ -6,6 +6,23 @@
  * socket in the run dir, and not offered when the ready marker cannot be written; STAT's interval
  * ends when the source's counters were read. */
 #define _GNU_SOURCE
+#include <stdarg.h>
+#include <stdio.h>
+/* English-only tgc i18n stubs: this host test links no tgc.c. */
+#include "../../../device/runtime/common/tgc_i18n.h"
+int tgc_lang(void) { return TGC_LANG_EN; }
+void tgc_lang_reload(void) {}
+const char *tgc_tr(const char *key) { return key; }
+const char *tgc_tr_fmt(const char *key, ...) {
+    static char buf[4][1024];
+    static int n;
+    char *out = buf[n++ & 3];
+    va_list ap;
+    va_start(ap, key);
+    vsnprintf(out, sizeof buf[0], key, ap);
+    va_end(ap);
+    return out;
+}
 #include <assert.h>
 #include <limits.h>
 #include <signal.h>

@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n.ts";
 // DUML framing and the ADB-enable packets (pure, no I/O). Ported from toolya's
 // Rust core; the CRC tables are generated (CRC-8/MAXIM, CRC-16/KERMIT shape
 // with DJI's seeds) and checked against the original test vectors.
@@ -61,12 +62,12 @@ export function makePkt(dst: number, cmdSet: number, cmdId: number, payload: num
 /** Encode the dji_blackbox 19/31 payload: 01 02 00 <len> "foo;<cmd>" 00.
  *  Rejects NUL and UTF-8 byte lengths over the 1-byte cap (254). */
 function blackboxPayload(cmd: string, cfg: BlackboxConfig, allowAny: boolean): Uint8Array {
-  if (cmd.includes("\0")) throw new RangeError("blackbox command must not contain NUL");
+  if (cmd.includes("\0")) throw new RangeError(tr("blackbox command must not contain NUL"));
   const client = new TextEncoder().encode(cfg.command_prefix + cmd);
   if (client.length > cfg.max_client_bytes)
-    throw new RangeError(`blackbox client string exceeds ${cfg.max_client_bytes} bytes (${client.length})`);
+    throw new RangeError(tr("blackbox client string exceeds {max_client_bytes} bytes ({length})", { max_client_bytes: cfg.max_client_bytes, length: client.length }));
   if (!allowAny && !cfg.allowed_commands.includes(cmd))
-    throw new Error(`blackbox command not allowed: ${cmd}`);
+    throw new Error(tr("blackbox command not allowed: {cmd}", { cmd: cmd }));
   const out = new Uint8Array(cfg.payload_prefix.length + 1 + client.length + 1);
   out.set(cfg.payload_prefix, 0);
   out[cfg.payload_prefix.length] = client.length;

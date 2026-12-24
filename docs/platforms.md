@@ -1,3 +1,5 @@
+English | [简体中文](zh-CN/platforms.md)
+
 # Platform compatibility
 
 Use the detected platform ID when selecting a bundle or declaring a mod's

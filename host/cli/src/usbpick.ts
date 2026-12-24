@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 // Which DJI USB device a command acts on.
 import { device } from "../../core/src/contract.ts";
 
@@ -16,13 +17,13 @@ export function pickGoggles(devs: USBDevice[], serial?: string): USBDevice | und
   const named = !serial ? dji
     : serial.startsWith("usb:") ? dji.filter((x) => portPath(x) === serial)
     : dji.filter((x) => x.serialNumber === serial);
-  if (serial && !named.length) throw new Error(`no DJI USB device matches ${serial}`);
+  if (serial && !named.length) throw new Error(t("no DJI USB device matches {serial}", { serial: serial }));
   // a drone or a controller may be attached as well
   const goggles = named.filter((x) => /goggle/i.test(x.productName ?? ""));
   const pool = goggles.length ? goggles : named;
   if (pool.length > 1) {
     const names = pool.map((x) => `${x.productName} (serial ${x.serialNumber}${portPath(x) ? `, ${portPath(x)}` : ""})`).join("; ");
-    throw new Error(`several DJI devices match (${names}); --serial must name exactly one (a usb:<bus>-<port> path does)`);
+    throw new Error(t("several DJI devices match ({names}); --serial must name exactly one (a usb:<bus>-<port> path does)", { names: names }));
   }
   return pool[0];
 }

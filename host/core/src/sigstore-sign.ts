@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type { SigstoreBundle } from "./mod/attestation.ts";
 
 /** Public-good Sigstore services. */
@@ -28,13 +29,13 @@ const object = (value: unknown): value is Record<string, unknown> =>
 /** Claims of an OIDC ID token; Fulcio checks the signature, this is only to read who it names. */
 export function tokenClaims(token: string): Record<string, unknown> {
   const part = token.split(".")[1];
-  if (token.split(".").length !== 3 || !part) throw new Error("the identity token is not a JWT");
+  if (token.split(".").length !== 3 || !part) throw new Error(t("the identity token is not a JWT"));
   let claims: unknown;
   try {
     const bytes = fromBase64(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="));
     claims = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  } catch { throw new Error("the identity token is not a JWT"); }
-  if (!object(claims)) throw new Error("the identity token is not a JWT");
+  } catch { throw new Error(t("the identity token is not a JWT")); }
+  if (!object(claims)) throw new Error(t("the identity token is not a JWT"));
   return claims;
 }
 
@@ -42,11 +43,11 @@ export function tokenClaims(token: string): Record<string, unknown> {
 export function tokenSubject(token: string): string {
   const claims = tokenClaims(token);
   if (typeof claims.email === "string" && claims.email) {
-    if (claims.email_verified === false || claims.email_verified === "false") throw new Error("the account's email address is not verified");
+    if (claims.email_verified === false || claims.email_verified === "false") throw new Error(t("the account's email address is not verified"));
     return claims.email;
   }
   if (typeof claims.sub === "string" && claims.sub) return claims.sub;
-  throw new Error("the identity token names no subject");
+  throw new Error(t("the identity token names no subject"));
 }
 
 /** WebCrypto signs ECDSA as r||s; Sigstore wants the DER SEQUENCE of two INTEGERs. */
@@ -81,14 +82,14 @@ async function post(fetcher: typeof fetch, url: string, body: unknown, what: str
       body: JSON.stringify(body), signal: AbortSignal.timeout(60_000),
     });
   } catch (error) {
-    throw new Error(`cannot reach ${what}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    throw new Error(t("cannot reach {what}: {value}", { what: what, value: error instanceof Error ? error.message : String(error) }), { cause: error });
   }
   return response;
 }
 
 async function failure(response: Response, what: string): Promise<Error> {
   const detail = (await response.text().catch(() => "")).slice(0, 300);
-  return new Error(`${what} answered HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
+  return new Error(t("{what} answered HTTP {status}{value}", { what: what, status: response.status, value: detail ? `: ${detail}` : "" }));
 }
 
 /** The signing certificate (PEM) Fulcio issues for `publicKey`, bound to the identity in `token`. */
@@ -103,7 +104,7 @@ async function requestCertificate(
   const body: unknown = await response.json();
   const issued = object(body) ? (body.signedCertificateEmbeddedSct ?? body.signedCertificateDetachedSct) : undefined;
   const chain = object(issued) && object(issued.chain) && Array.isArray(issued.chain.certificates) ? issued.chain.certificates : undefined;
-  if (typeof chain?.[0] !== "string") throw new Error("Fulcio returned no certificate");
+  if (typeof chain?.[0] !== "string") throw new Error(t("Fulcio returned no certificate"));
   return chain[0];
 }
 
@@ -124,7 +125,7 @@ async function logEntry(fetcher: typeof fetch, rekor: string, envelope: object, 
   let found = response;
   if (response.status === 409) {
     const location = response.headers.get("location");
-    if (!location) throw new Error("Rekor reported a duplicate entry without saying where");
+    if (!location) throw new Error(t("Rekor reported a duplicate entry without saying where"));
     found = await fetcher(new URL(location, rekor).href, { redirect: "error", signal: AbortSignal.timeout(60_000) });
   }
   if (!found.ok) throw await failure(found, "Rekor");
@@ -132,7 +133,7 @@ async function logEntry(fetcher: typeof fetch, rekor: string, envelope: object, 
   const entry = object(value) ? Object.values(value)[0] : undefined;
   if (!object(entry) || typeof entry.body !== "string" || typeof entry.logID !== "string" ||
       !Number.isSafeInteger(entry.integratedTime) || !Number.isSafeInteger(entry.logIndex))
-    throw new Error("Rekor returned an invalid log entry");
+    throw new Error(t("Rekor returned an invalid log entry"));
   return entry as unknown as LogEntry;
 }
 

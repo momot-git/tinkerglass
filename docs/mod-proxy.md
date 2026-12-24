@@ -1,3 +1,5 @@
+English | [简体中文](zh-CN/mod-proxy.md)
+
 # Mod proxy
 
 Machine-readable API: [OpenAPI 3.1 JSON](../contract/mod-proxy.openapi.json). Set the server URL to include any deployment prefix.

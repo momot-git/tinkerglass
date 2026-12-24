@@ -2,6 +2,7 @@
 // (routes/manifest.webmanifest, routes/icons/[file]), generated at build time, so a preview can
 // say so in its name and colour, and the PNGs need no image tool: the mark is drawn here.
 import { encodePng } from "#core/png.ts";
+import { t } from "#web/i18n.ts";
 
 /** Tokens from app.css (:root, light scheme) and its dark scheme; a test keeps them equal. */
 export const COLORS = {
@@ -46,9 +47,9 @@ export interface WebManifest {
 export function webManifest(site: SiteKind): WebManifest {
   const pr = site.pr ? ` #${site.pr}` : "";
   return {
-    name: site.preview ? site.dev ? "tinkerglass development (unstable)" : `tinkerglass preview${pr} (unchecked code)` : "tinkerglass",
+    name: site.preview ? site.dev ? t("tinkerglass development (unstable)") : t("tinkerglass preview{pr} (unchecked code)", { pr }) : "tinkerglass",
     short_name: site.preview ? site.dev ? "tg dev" : `tg preview${pr}` : "tinkerglass",
-    description: "Install and manage mods on DJI Goggles 3 over USB.",
+    description: t("Install and manage mods on DJI Goggles 3 over USB."),
     start_url: "app/",
     scope: "./",
     display: "standalone",

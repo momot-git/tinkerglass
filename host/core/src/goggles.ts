@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // What the web app and `tg` ask of the goggles (status, settings, files, logs, memory, storage,
 // changes and developer tools), always through the control protocol: on a link interface of the
 // tinkerglass USB mode, or over ADB from the host's own server (adblink.ts).
@@ -55,7 +56,7 @@ export class LinkGoggles implements Goggles {
 
   async status(): Promise<TgdStatus | null> {
     const s = await this.link.status();
-    if (!s.tgdStatus) throw new Error("tgd did not report its status");
+    if (!s.tgdStatus) throw new Error(t("tgd did not report its status"));
     const j = fromLink(s.tgdStatus);
     return j.installed || j.index_error ? j : null;
   }
@@ -132,15 +133,15 @@ export class LinkDevice implements Device {
   push(path: string, data: Uint8Array): Promise<void> { return this.g.writeFile(path, data); }
   async pull(path: string): Promise<Uint8Array> {
     const b = await this.g.readFile(path, READ_MAX + 1);
-    if (!b) throw new Error(`no such file: ${path}`);
-    if (b.length > READ_MAX) throw new Error(`${path} is larger than ${READ_MAX >> 20} MiB: not pulled`);
+    if (!b) throw new Error(t("no such file: {path}", { path: path }));
+    if (b.length > READ_MAX) throw new Error(t("{path} is larger than {value} MiB: not pulled", { path: path, value: READ_MAX >> 20 }));
     return b;
   }
   async pullStream(path: string, onChunk: (chunk: Uint8Array) => void | Promise<void>): Promise<void> {
     let off = 0;
     for (;;) {
       const d = await this.g.link.readFile(path, off, FILE_CHUNK);
-      if (!d.exists) throw new Error(`no such file: ${path}`);
+      if (!d.exists) throw new Error(t("no such file: {path}", { path: path }));
       if (d.data.length) {
         await onChunk(d.data);
         off += d.data.length;

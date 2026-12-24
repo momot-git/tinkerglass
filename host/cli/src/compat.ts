@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 // tg dev check — static compatibility check for mods against a target profile (default N3).
 // Works on a mod checkout (--dir), a standalone release archive (--release), or the mods in
 // this tree (no argument). No device, NDK or adb needed; exit code 1 when any error is found
@@ -21,7 +22,7 @@ function modId(dir: string): string {
 }
 
 function rulesText(): string {
-  const lines = ["Compatibility rules (--target picks the profile; rules without a target apply to all):"];
+  const lines = [t("Compatibility rules (--target picks the profile; rules without a target apply to all):")];
   for (const r of COMPAT_RULES) {
     const targets = r.targets?.join(",") ?? "all";
     lines.push(`  ${r.id} [${r.severity}] (${targets}) — ${r.title}`);
@@ -30,9 +31,9 @@ function rulesText(): string {
 }
 
 function reportText(label: string, r: CompatReport): string {
-  const mod = r.mod ? `${r.mod.id} ${r.mod.version}` : "invalid mod";
+  const mod = r.mod ? t("{id} {version}", { id: r.mod.id, version: r.mod.version }) : t("invalid mod");
   const count = r.summary.errors + r.summary.warnings;
-  const state = !r.ok ? "INCOMPATIBLE" : r.summary.warnings ? "compatible (with warnings)" : "compatible";
+  const state = !r.ok ? t("INCOMPATIBLE") : r.summary.warnings ? t("compatible (with warnings)") : t("compatible");
   const lines = [`${label} (${mod}): ${state} — ${r.summary.errors} error(s), ${r.summary.warnings} warning(s)`];
   for (const i of r.issues) {
     const where = i.file ? `${i.file}${i.line ? `:${i.line}` : ""}: ` : "";
@@ -44,14 +45,14 @@ function reportText(label: string, r: CompatReport): string {
 
 interface CheckOpts { dir?: string; release?: string; target: CompatTarget; firmware?: string; strict?: boolean; listRules?: boolean }
 
-dev.command("check").description("check mods for N3 (or G3) compatibility: manifest platform/SDK ranges, N3 source hazards and built ELF artifacts; static, no device or NDK needed")
-  .argument("[mod...]", "mods of this tree to check (default: all optional mods)")
-  .addOption(new Option("--dir <checkout>", "check this mod checkout").conflicts("release"))
-  .addOption(new Option("--release <zip>", "check this tinkerglass-mod.zip archive").conflicts("dir"))
-  .addOption(new Option("--target <target>", "compatibility profile").choices(["n3", "g3"]).default("n3"))
-  .option("--firmware <ver>", "firmware version of the profile, e.g. 01.00.0900")
-  .option("--strict", "a warning fails too")
-  .option("--list-rules", "list the compatibility rules and exit")
+dev.command("check").description(t("check mods for N3 (or G3) compatibility: manifest platform/SDK ranges, N3 source hazards and built ELF artifacts; static, no device or NDK needed"))
+  .argument("[mod...]", t("mods of this tree to check (default: all optional mods)"))
+  .addOption(new Option("--dir <checkout>", t("check this mod checkout")).conflicts("release"))
+  .addOption(new Option("--release <zip>", t("check this tinkerglass-mod.zip archive")).conflicts("dir"))
+  .addOption(new Option("--target <target>", t("compatibility profile")).choices(["n3", "g3"]).default("n3"))
+  .option("--firmware <ver>", t("firmware version of the profile, e.g. 01.00.0900"))
+  .option("--strict", t("a warning fails too"))
+  .option("--list-rules", t("list the compatibility rules and exit"))
   .action(act<CheckOpts>(async ({ opts, args, out }) => {
     if (opts.listRules) {
       const rules = COMPAT_RULES.map((r) => ({
@@ -64,7 +65,7 @@ dev.command("check").description("check mods for N3 (or G3) compatibility: manif
 
     const { target, firmware, strict = false } = opts;
     if ((opts.dir || opts.release) && args.length)
-      throw new Error("pass mod names only when checking this tree (without --dir/--release)");
+      throw new Error(t("pass mod names only when checking this tree (without --dir/--release)"));
 
     const profile = getCompatProfile(target, firmware);
     const entries: { label: string; report: CompatReport }[] = [];
@@ -78,7 +79,7 @@ dev.command("check").description("check mods for N3 (or G3) compatibility: manif
       const zip = new Uint8Array(readFileSync(file));
       entries.push({ label: relative(process.cwd(), file) || file, report: await checkRelease(zip, { target, firmware }) });
     } else {
-      requireCheckout("tg dev check without --dir or --release");
+      requireCheckout(t("tg dev check without --dir or --release"));
       // default repo check covers the optional mods under mods/; core modules are first-party and
       // N3-verified as part of the runtime. Use --dir for any other checkout (including core).
       const mods = discoverModDirs(ROOT)
@@ -88,7 +89,7 @@ dev.command("check").description("check mods for N3 (or G3) compatibility: manif
         const wanted = new Set(args);
         const chosen = mods.filter((m) => wanted.has(m.id));
         for (const id of wanted)
-          if (!chosen.some((m) => m.id === id)) throw new Error(`no mod ${JSON.stringify(id)} in this tree (mods: ${mods.map((m) => m.id).join(", ")})`);
+          if (!chosen.some((m) => m.id === id)) throw new Error(t("no mod {stringify} in this tree (mods: {join})", { stringify: JSON.stringify(id), join: mods.map((m) => m.id).join(", ") }));
         for (const m of chosen)
           entries.push({ label: m.label, report: checkModDir(m.dir, { target, firmware }) });
       } else {

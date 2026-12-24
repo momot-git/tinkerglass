@@ -20,6 +20,7 @@
   import InstallSpace from "./InstallSpace.svelte";
   import ModReview from "./ModReview.svelte";
   import UsbClaimNote from "./UsbClaimNote.svelte";
+  import { t } from "#web/i18n.svelte.ts";
 
   let selectedMods = $state<KnownMod[]>([]);
   let selectedLocal = $state<string[]>([]);
@@ -34,6 +35,7 @@
   let snapshotLoading = $state(true);
   let snapshotError = $state("");
   const installed = $derived(snapshot?.mods ?? []);
+  const incompatible = $derived(installed.filter((mod) => mod.incompatible));
   const locals = $derived(
     localMods.map(({ id, directory }) => ({
       id,
@@ -170,46 +172,40 @@
 <div class="install-page">
   <header class="card intro">
     <div class="heading">
-      <span class="eyebrow">Marketplace</span>
-      <h2>{installed.length ? "Install or remove mods" : "Install mods"}</h2>
+      <span class="eyebrow">{t("Marketplace")}</span>
+      <h2>{installed.length ? t("Install or remove mods") : t("Install mods")}</h2>
       <p class="muted">
-        Check mods to install or keep them, uncheck installed mods to remove them, then review the plan.
+        {t("Check mods to install or keep them, uncheck installed mods to remove them, then review the plan.")}
       </p>
     </div>
     {#if !app.status?.installed}<ExperimentalWarning />{/if}
     <p class="note info">
-      Mods run with device privileges. Check each repository or ZIP before
-      installing. Settings and data are kept.
+      {t("Mods run with device privileges. Check each repository or ZIP before installing. Settings and data are kept.")}
     </p>
   </header>
 
   <section class="section" aria-labelledby="marketplace-heading">
     <div class="section-heading">
-      <h3 id="marketplace-heading">Available mods</h3>
+      <h3 id="marketplace-heading">{t("Available mods")}</h3>
     </div>
     <p class="small muted">
-      Click on a title for details and manifest.
+      {t("Click on a title for details and manifest.")}
     </p>
-    {#if installed.some((mod) => mod.incompatible)}
+    {#if incompatible.length}
       <p class="note warn">
-        {installed.filter((mod) => mod.incompatible).map((mod) => `${mod.id} ${mod.version}`).join(", ")}
-        {installed.filter((mod) => mod.incompatible).length === 1 ? "was" : "were"} built for another tinkerglass version
-        and cannot stay installed. Each one is selected with its current marketplace release; one without a release is
-        removed.
+        {t(incompatible.length === 1 ? "{mods} was built for another tinkerglass version and cannot stay installed. Each one is selected with its current marketplace release; one without a release is removed." : "{mods} were built for another tinkerglass version and cannot stay installed. Each one is selected with its current marketplace release; one without a release is removed.", { mods: incompatible.map((mod) => `${mod.id} ${mod.version}`).join(", ") })}
       </p>
     {/if}
     {#if installed.some(isLegacyMod)}
       <p class="note info">
-        Some installed mods predate the marketplace. Each one is selected with
-        the release of the same mod and will be migrated to it; unselect a mod
-        to remove it instead.
+        {t("Some installed mods predate the marketplace. Each one is selected with the release of the same mod and will be migrated to it; unselect a mod to remove it instead.")}
       </p>
     {/if}
     {#if snapshotLoading}<p class="small muted" role="status">
-        Loading installed mods…
+        {t("Loading installed mods…")}
       </p>
     {:else if snapshotError}<ErrorNote
-        title="Could not read the installed mods"
+        title={t("Could not read the installed mods")}
         text={snapshotError}
         onretry={loadInstalled}
       />
@@ -257,11 +253,11 @@
       aria-labelledby="zip-heading"
     >
       <div>
-        <h3 id="zip-heading">Add Mod from ZIP file</h3>
-        <p class="small muted">Choose mod release ZIPs not listed above.</p>
+        <h3 id="zip-heading">{t("Add Mod from ZIP file")}</h3>
+        <p class="small muted">{t("Choose mod release ZIPs not listed above.")}</p>
       </div>
       <label class="source-input">
-        Mod ZIP files
+        {t("Mod ZIP files")}
         <input
           type="file"
           accept=".zip,application/zip"
@@ -278,12 +274,12 @@
   {#if !preview}
     <section class="card options" aria-labelledby="review-heading">
       <div class="heading">
-        <span class="eyebrow">Next step</span>
-        <h2 id="review-heading">Review changes</h2>
-        <p class="small muted">Check the exact plan before anything is installed.</p>
+        <span class="eyebrow">{t("Next step")}</span>
+        <h2 id="review-heading">{t("Review changes")}</h2>
+        <p class="small muted">{t("Check the exact plan before anything is installed.")}</p>
       </div>
       {#if selectedLocal.length}<p class="small muted">
-          Local checkouts can only be tried until restart.
+          {t("Local checkouts can only be tried until restart.")}
         </p>{/if}
       <div class="row">
         <button
@@ -295,7 +291,7 @@
             snapshotLoading ||
             !!snapshotError}
         >
-          Preview
+          {t("Preview")}
         </button>
         {#if app.status?.installed}<button
             class="ghost"
@@ -305,11 +301,11 @@
             }}
             disabled={busy || adding || !!app.busy}
           >
-            Cancel
+            {t("Cancel")}
           </button>{/if}
       </div>
       {#if error}<ErrorNote
-          title="Could not prepare the preview"
+          title={t("Could not prepare the preview")}
           text={error}
           ondismiss={() => {
             error = "";
@@ -326,11 +322,10 @@
         />{/if}
     </section>
   {:else}
-    <section class="card options" aria-label="Prepared plan">
+    <section class="card options" aria-label={t("Prepared plan")}>
       {#if preview.downgrade}
         <p class="note warn" role="alert">
-          Platform downgrade: {preview.downgrade.from} → {preview.downgrade.to}.
-          Review the retained mods before installing.
+          {t("Platform downgrade: {from} → {to}. Review the retained mods before installing.", { from: preview.downgrade.from, to: preview.downgrade.to })}
         </p>
       {/if}
       <ModReview
@@ -352,10 +347,10 @@
               !!app.busy}
           >
             {preview.downgrade
-              ? "Downgrade permanently"
+              ? t("Downgrade permanently")
               : preview.snapshot?.ram
-                ? "End try and apply this plan"
-                : "Apply this plan"}
+                ? t("End try and apply this plan")
+                : t("Apply this plan")}
           </button>{/if}
         {#if app.backend.ram}<button
           onclick={() => apply(true)}
@@ -364,7 +359,7 @@
             !!app.busy ||
             !fitsRamInstall(preview.prepared.plan)}
         >
-          Try until restart
+          {t("Try until restart")}
         </button>{/if}
         <button
           class="ghost"
@@ -373,12 +368,12 @@
           }}
           disabled={busy || !!app.busy}
         >
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
       {#if !fitsRamInstall(preview.prepared.plan)}<ErrorNote
-          title="Too large for a temporary install"
-          text="This plan exceeds the RAM install size limit."
+          title={t("Too large for a temporary install")}
+          text={t("This plan exceeds the RAM install size limit.")}
         />{/if}
       {#if app.claimError !== null}<UsbClaimNote scroll />{/if}
       {#if app.error}<ErrorNote

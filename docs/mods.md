@@ -1,3 +1,5 @@
+English | [简体中文](zh-CN/mods.md)
+
 # Writing a mod
 
 A mod is a separate repository with a `mod.json` and its sources. The repository may have any

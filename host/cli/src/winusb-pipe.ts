@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 // Windows per-interface WinUSB transport using koffi (no libusb, no build toolchain).
 // Opens the lowest free tinkerglass link interface, found by its MS OS DeviceInterfaceGUID, leaving
 // other interfaces (the other link interface, ADB, DJI bulk) untouched.
@@ -18,7 +19,7 @@ const USBD_PIPE_TYPE_BULK = 2;
 /** Encode a Windows GUID string (`{xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}`) to its 16-byte struct layout. */
 export function parseGuid(guid: string): Uint8Array {
   const m = /^\{?([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})\}?$/i.exec(guid.trim());
-  if (!m) throw new Error(`invalid GUID: ${guid}`);
+  if (!m) throw new Error(t("invalid GUID: {guid}", { guid: guid }));
   const out = new Uint8Array(16);
   const dv = new DataView(out.buffer);
   dv.setUint32(0, parseInt(m[1], 16), true);
@@ -94,10 +95,10 @@ function wrapHandle(h: WinUsbHandle, epIn: number, epOut: number, packetSize: nu
   let writes: Promise<unknown> = Promise.resolve();
   return {
     send(data: Uint8Array) {
-      if (closed) return Promise.reject(new LinkError("USB write: closed"));
+      if (closed) return Promise.reject(new LinkError(t("USB write: closed")));
       inFlight++;
       // a write queued behind others may come after close(): it must not reach the handle then
-      const write = (b: Uint8Array) => closed ? Promise.reject(new LinkError("USB write: closed")) : h.write(epOut, b);
+      const write = (b: Uint8Array) => closed ? Promise.reject(new LinkError(t("USB write: closed"))) : h.write(epOut, b);
       const sent = writes.then(async () => {
         await write(data);
         if (data.length % packetSize === 0) await write(new Uint8Array(0));
@@ -106,7 +107,7 @@ function wrapHandle(h: WinUsbHandle, epIn: number, epOut: number, packetSize: nu
       return sent;
     },
     async recv() {
-      if (closed) throw new LinkError("USB read: closed");
+      if (closed) throw new LinkError(t("USB read: closed"));
       inFlight++;
       try {
         return await h.read(epIn, RECV_MAX);
@@ -233,7 +234,7 @@ async function loadKoffiBackend(): Promise<WinUsbBackend | null> {
             const written = [0];
             WinUsb_WritePipe.async(wh, pipeId, data, data.length, written, null, (err: unknown, ok: number) => {
               if (err) reject(err);
-              else if (!ok) reject(new LinkError(`USB write failed (Win32 error ${koffi.errno()})`));
+              else if (!ok) reject(new LinkError(t("USB write failed (Win32 error {errno})", { errno: koffi.errno() })));
               else resolve(written[0]);
             });
           });
@@ -244,7 +245,7 @@ async function loadKoffiBackend(): Promise<WinUsbBackend | null> {
             const got = [0];
             WinUsb_ReadPipe.async(wh, pipeId, buf, length, got, null, (err: unknown, ok: number) => {
               if (err) reject(err);
-              else if (!ok) reject(new LinkError(`USB read failed (Win32 error ${koffi.errno()})`));
+              else if (!ok) reject(new LinkError(t("USB read failed (Win32 error {errno})", { errno: koffi.errno() })));
               else resolve(new Uint8Array(buf.buffer, buf.byteOffset, got[0]));
             });
           });

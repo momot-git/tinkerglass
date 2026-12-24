@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 // Object cache for tg dev build: each C source is compiled on its own (-c) and the object is kept
 // under the hash of the compiler, its arguments and the source path. A cached object is reused only
 // while every file the compiler read for it (its depfile) still has the same content; files under
@@ -41,7 +42,7 @@ export async function allSettledOrThrow<T>(ps: Promise<T>[]): Promise<T[]> {
 export function exec(cmd: string, args: string[]): Promise<void> {
   return new Promise((ok, fail) => {
     execFile(cmd, args, { maxBuffer: 64 * 1024 * 1024 }, (e, stdout, stderr) => {
-      if (e) fail(new Error(`${basename(cmd)} failed:\n${stderr}${stdout}`));
+      if (e) fail(new Error(t("{value} failed:\n{stderr}{stdout}", { value: basename(cmd), stderr: stderr, stdout: stdout })));
       else ok();
     });
   });
@@ -167,7 +168,7 @@ export class ObjCache {
         const p = resolve(d);
         if (fixed && p.startsWith(fixed)) continue;
         const h = this.hashFile(p);
-        if (h === null) throw new Error(`${d}: listed by the compiler for ${src} but unreadable`);
+        if (h === null) throw new Error(t("{d}: listed by the compiler for {src} but unreadable", { d: d, src: src }));
         deps[p] = h;
         if (Math.floor(statSync(p).mtimeMs) > start) racing = true;
       }

@@ -2,6 +2,7 @@
   // Why the browser could not claim the goggles' USB interface, and what to do about it.
   import { app } from "#web/app.svelte.ts";
   import Icon from "./Icon.svelte";
+  import { t } from "#web/i18n.svelte.ts";
 
   const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
   const mobile = /iPhone|iPad|iPod|Android/.test(ua);
@@ -14,21 +15,21 @@
 
 <div class="note bad" role="alert" bind:this={note}>
   <Icon name="alert" />
-  <strong>Could not access the goggles over USB</strong>
+  <strong>{t("Could not access the goggles over USB")}</strong>
   {#if detail}<span class="small muted">{detail}</span>{/if}
   <ul class="claim-list small">
     {#if !mobile}
-      <li><strong>Windows:</strong> Interface 4 needs the <b>WinUSB</b> driver. Open <a href="https://zadig.akeo.ie" target="_blank" rel="noopener">Zadig</a>,
-        <b>Options → List All Devices</b>, select <b>BULK Interface (Interface 4)</b> (<code>2CA3 0020 04</code>), choose <b>WinUSB</b>, click <b>Replace Driver</b>, then replug.
-        Also close DJI Assistant, any running <code>adb</code> (<code>adb kill-server</code>), or another tab using the goggles.</li>
-      <li><strong>Linux:</strong> Run these two commands, then replug the goggles:
+      <li><strong>{t("Windows:")}</strong> {t("Interface 4 needs the")} <b>WinUSB</b> {t("driver. Open")} <a href="https://zadig.akeo.ie" target="_blank" rel="noopener">Zadig</a>,
+        <b>{t("Options → List All Devices")}</b>, {t("select")} <b>{t("BULK Interface (Interface 4)")}</b> (<code>2CA3 0020 04</code>), {t("choose")} <b>WinUSB</b>, {t("click")} <b>{t("Replace Driver")}</b>, {t("then replug.")}
+        {t("Also close DJI Assistant, any running")} <code>adb</code> (<code>adb kill-server</code>), {t("or another tab using the goggles.")}</li>
+      <li><strong>{t("Linux:")}</strong> {t("Run these two commands, then replug the goggles:")}
         <pre class="cmd">echo 'SUBSYSTEM=="usb", ATTR&#123;idVendor&#125;=="2ca3", MODE="0660", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/51-dji-goggles.rules
 sudo udevadm control --reload</pre></li>
     {:else}
-      <li>Another app on this phone may be holding the USB connection, or USB access was denied. Unplug and replug the goggles and try again.</li>
+      <li>{t("Another app on this phone may be holding the USB connection, or USB access was denied. Unplug and replug the goggles and try again.")}</li>
     {/if}
   </ul>
-  <div><button class="link" onclick={dismiss}>Dismiss</button></div>
+  <div><button class="link" onclick={dismiss}>{t("Dismiss")}</button></div>
 </div>
 
 <style>

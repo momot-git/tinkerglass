@@ -19,6 +19,7 @@ const fx = globalThis as unknown as {
 
 test("the web app uses one transport at a time, and only the goggles it is connected to", async (t) => {
   const appUrl = new URL("../src/lib/app.svelte.ts", import.meta.url);
+  const i18nUrl = new URL("../src/lib/i18n.svelte.ts", import.meta.url);
   const linkUrl = new URL("../../core/src/link.ts", import.meta.url);
   const moduleUrl = (source: string) => ({ url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true });
   const hook = registerHooks({
@@ -42,8 +43,8 @@ test("the web app uses one transport at a time, and only the goggles it is conne
       // chain then refuses; a .js file whose package names no type is CommonJS
       if (url.startsWith("file:") && /\.c?js$/.test(url) && (context.format ?? "commonjs") === "commonjs")
         return { format: "commonjs", source: readFileSync(new URL(url)), shortCircuit: true };
-      if (url !== appUrl.href) return next(url, context);
-      const plain = ts.transpileModule(readFileSync(appUrl, "utf8"), {
+      if (url !== appUrl.href && url !== i18nUrl.href) return next(url, context);
+      const plain = ts.transpileModule(readFileSync(url === appUrl.href ? appUrl : i18nUrl, "utf8"), {
         compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
       }).outputText;
       return { source: compileModule(plain, { generate: "client" }).js.code, format: "module", shortCircuit: true };

@@ -2,6 +2,7 @@
  * Host test for the analog entry logic (entry.c, no device): the decision
  * table over text buffers, exactly as the worker reads the files.
  */
+#include <stdarg.h>
 #include <stdio.h>
 #include <time.h>
 #include <fcntl.h>
@@ -12,6 +13,18 @@
 #include <math.h>
 
 #define TG_ANALOG_TEST 1
+/* English only: this host test links no tgc.c. */
+const char *tgc_tr(const char *k) { return k; }
+const char *tgc_tr_fmt(const char *k, ...) {
+    static char buf[4][1024];
+    static int n;
+    char *out = buf[n++ & 3];
+    va_list ap;
+    va_start(ap, k);
+    vsnprintf(out, sizeof buf[0], k, ap);
+    va_end(ap);
+    return out;
+}
 #include "../entry.c"
 #include "../movtime.c"
 #include "../record.c"

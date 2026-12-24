@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // dji_services command transport for the N3 two-domain /vendor push (docs/architecture.md, "Two layouts, two backends").
 // Pure frame matching and a retrying ServiceRunner over an abstract raw link; the CLI/WebUSB
 // transports supply the USB read/write side.
@@ -102,7 +103,7 @@ export function makeBlackboxServiceRunner(cfg: BlackboxConfig, link: BlackboxLin
   const cancelAfter = opts.cancelAfter ?? 3;
   const sleep = opts.sleep ?? defaultSleep;
   return async (cmd: string) => {
-    let last = "no reply";
+    let last = t("no reply");
     for (let attempt = 0; attempt <= retries; attempt++) {
       const s = freshSeq(cfg);
       const frame = blackboxServiceFrame(cmd, s, cfg);
@@ -113,8 +114,8 @@ export function makeBlackboxServiceRunner(cfg: BlackboxConfig, link: BlackboxLin
         await sleep(CMD_PACE_MS);   // let the exporter finish before the next command
         return;
       }
-      if (st === 0xe0) throw new Error("dji_blackbox service command: no handler at this cmd_set/cmd_id");
-      last = st === null ? "no reply" : `status 0x${st.toString(16)}`;
+      if (st === 0xe0) throw new Error(t("dji_blackbox service command: no handler at this cmd_set/cmd_id"));
+      last = st === null ? t("no reply") : t("status 0x{toString}", { toString: st.toString(16) });
       if (attempt + 1 >= cancelAfter && attempt < retries) {
         // a lost reply can wedge the exporter for good: nudge it with a cancel (and a stop),
         // then let the remaining attempts answer
@@ -123,7 +124,7 @@ export function makeBlackboxServiceRunner(cfg: BlackboxConfig, link: BlackboxLin
       }
       if (attempt < retries) await sleep(busyDelayMs);
     }
-    throw new Error(`dji_blackbox service command failed (${last})`);
+    throw new Error(t("dji_blackbox service command failed ({last})", { last: last }));
   };
 }
 
@@ -193,7 +194,7 @@ export function makeUsbBlackboxLink(dev: UsbLike, epOut: number, epIn: number, r
       const deadline = Date.now() + timeoutMs;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const late = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("the goggles do not take data over USB; turn them off and on, then try again")), timeoutMs);
+        timer = setTimeout(() => reject(new Error(t("the goggles do not take data over USB; turn them off and on, then try again"))), timeoutMs);
       });
       try { await Promise.race([dev.transferOut(epOut, frame), late]); } finally { clearTimeout(timer); }
       const chunks: Uint8Array[] = [];

@@ -5,6 +5,7 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { app } from "#web/app.svelte.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import BootStart from "./BootStart.svelte";
   import Developer from "./Developer.svelte";
   import Icon from "./Icon.svelte";
@@ -98,64 +99,62 @@
       <div class="lead">
         <span class="state"><span class="dot" class:live={phase === "running"}></span></span>
         <div class="stack tight">
-          <h2>{titles[phase]}</h2>
+          <h2>{t(titles[phase])}</h2>
           <p class="muted">
-            {#if phase === "lost"}The page lost its connection to the goggles (the cable, the USB port,
-            or another program took them over). This page picks them up again by itself once
-            they are back. If the goggles were switched off and on, click Reconnect.
-            {:else if phase === "running"}Find them in the goggles' menu{s?.ram ? " until the goggles restart (this is a try)" : app.bootState === "on" ? ", now and after every power-on" : " until you switch the goggles off"}.
-            {:else if phase === "starting"}The goggles' menu is restarting with the mods.
-            {:else if phase === "paused"}Start at power-on is set to never (<code>tg boot never</code>): no mods start, here or at power-on.
-            {:else}The goggles show their normal menu. Start the mods to use them.{/if}
+            {#if phase === "lost"}{t("The page lost its connection to the goggles (the cable, the USB port, or another program took them over). This page picks them up again by itself once they are back. If the goggles were switched off and on, click Reconnect.")}
+            {:else if phase === "running"}{#if s?.ram}{t("Find them in the goggles' menu until the goggles restart (this is a try).")}{:else if app.bootState === "on"}{t("Find them in the goggles' menu, now and after every power-on.")}{:else}{t("Find them in the goggles' menu until you switch the goggles off.")}{/if}
+            {:else if phase === "starting"}{t("The goggles' menu is restarting with the mods.")}
+            {:else if phase === "paused"}{t("Start at power-on is set to never")} (<code>tg boot never</code>): {t("no mods start, here or at power-on.")}
+            {:else}{t("The goggles show their normal menu. Start the mods to use them.")}{/if}
           </p>
         </div>
       </div>
       <div class="row acts">
         {#if phase === "lost"}
-          <button class="primary" onclick={app.reconnect} disabled={!!app.busy}><Icon name="plug" size={18} /> Reconnect</button>
+          <button class="primary" onclick={app.reconnect} disabled={!!app.busy}><Icon name="plug" size={18} /> {t("Reconnect")}</button>
         {:else if phase === "paused"}
-          <button class="primary" onclick={() => app.safeMode(false)} disabled={!!app.busy}><Icon name="play" size={18} /> Resume mods</button>
+          <button class="primary" onclick={() => app.safeMode(false)} disabled={!!app.busy}><Icon name="play" size={18} /> {t("Resume mods")}</button>
         {:else if phase === "stopped"}
-          <button class="primary" onclick={app.start} disabled={!!app.busy}><Icon name="play" size={18} /> Start mods</button>
+          <button class="primary" onclick={app.start} disabled={!!app.busy}><Icon name="play" size={18} /> {t("Start mods")}</button>
         {:else}
-          <button onclick={app.restart} disabled={!!app.busy}><Icon name="refresh" size={18} /> Restart</button>
-          <button onclick={app.stop} disabled={!!app.busy}><Icon name="stop" size={18} /> Stop</button>
+          <button onclick={app.restart} disabled={!!app.busy}><Icon name="refresh" size={18} /> {t("Restart")}</button>
+          <button onclick={app.stop} disabled={!!app.busy}><Icon name="stop" size={18} /> {t("Stop")}</button>
         {/if}
       </div>
     </div>
     {#if app.linkBusy}
       <div class="note warn">
         <Icon name="alert" />
-        <span>The goggles' USB control link is in use by another tab, browser window or program (eyepiece-pc, a tg command), so this page uses ADB. Close the other one, then <button class="link" onclick={app.reconnect} disabled={!!app.busy}>Reconnect</button>.</span>
+        <span>{t("The goggles' USB control link is in use by another tab, browser window or program (eyepiece-pc, a tg command), so this page uses ADB. Close the other one, then")} <button class="link" onclick={app.reconnect} disabled={!!app.busy}>{t("Reconnect")}</button>.</span>
       </div>
     {/if}
     {#if app.finalCheck && app.progress}<Working slim />{/if}
     <div class="chips">
-      <span class="chip" class:warn={!fwOk}><Icon name={fwOk ? "check" : "alert"} size={15} /> Firmware {app.fw?.version ?? "unknown"}{fwOk ? "" : " · untested"}</span>
-      <span class="chip"><Icon name="chip" size={15} /> tinkerglass {s?.version ?? ""}{s?.ram ? " · try" : ""}{#if s?.ram}
+      <span class="chip" class:warn={!fwOk}><Icon name={fwOk ? "check" : "alert"} size={15} /> {fwOk ? t("Firmware {version}", { version: app.fw?.version ?? t("unknown") }) : t("Firmware {version} · untested", { version: app.fw?.version ?? t("unknown") })}</span>
+      <span class="chip"><Icon name="chip" size={15} /> tinkerglass {s?.version ?? ""}{s?.ram ? t(" · try") : ""}{#if s?.ram}
           <button class="link" onclick={app.endTry} disabled={!!app.busy}
-            title="Ends the temporary install now, as a restart would: the stock UI comes back and the installed version on the goggles is current again.">End try</button>{/if}</span>
+            title={t("Ends the temporary install now, as a restart would: the stock UI comes back and the installed version on the goggles is current again.")}>{t("End try")}</button>{/if}</span>
       {#if s?.battery}
         {@const b = s.battery}
         {@const temp = (b.temp_c10 / 10).toFixed(1)}
         <span class="chip" class:warn={b.soc <= 15 && !b.charging}
-          title="The goggles' own battery: {b.soc} %{b.charging ? ", charging" : ""}, {temp} °C (the pack's MCU report)"><Icon name={b.charging ? "bolt" : "goggles"} size={15} /> {b.soc} %{b.charging ? " · charging" : ""}</span>
+          title={b.charging ? t("The goggles' own battery: {soc} %, charging, {temp} °C (the pack's MCU report)", { soc: b.soc, temp }) : t("The goggles' own battery: {soc} %, {temp} °C (the pack's MCU report)", { soc: b.soc, temp })}><Icon name={b.charging ? "bolt" : "goggles"} size={15} /> {b.charging ? t("{soc} % · charging", { soc: b.soc }) : t("{soc} %", { soc: b.soc })}</span>
       {/if}
       {#if sd}
         {@const low = sd.freeKb < sd.totalKb * 0.05}
-        <span class="chip" class:warn={low} title="SD card: {formatKb(sd.freeKb)} free of {formatKb(sd.totalKb)}"><Icon name={low ? "alert" : "check"} size={15} /> SD {formatKb(sd.freeKb)} free</span>
+        <span class="chip" class:warn={low} title={t("SD card: {free} free of {total}", { free: formatKb(sd.freeKb), total: formatKb(sd.totalKb) })}><Icon name={low ? "alert" : "check"} size={15} /> {t("SD {free} free", { free: formatKb(sd.freeKb) })}</span>
       {/if}
       <span class="chip conn" class:warn={app.lost}
-        title={app.lost ? "No answer right now: the cable, this computer's USB port or another program on it. Nothing on the goggles changes."
-          : app.link ? "Over the control link: no ADB in use" : "Over ADB"}>
-        <Icon name={app.lost ? "unlink" : "plug"} size={15} /> USB{app.lost ? " · no answer" : app.dev ? " · ADB" : ""}
+        title={app.lost ? t("No answer right now: the cable, this computer's USB port or another program on it. Nothing on the goggles changes.")
+          : app.link ? t("Over the control link: no ADB in use") : t("Over ADB")}>
+        <Icon name={app.lost ? "unlink" : "plug"} size={15} /> {app.lost ? t("USB · no answer") : app.dev ? "USB · ADB" : "USB"}
         <button class="link" onclick={app.disconnect} disabled={!!app.busy}
-          title="Lets go of USB/ADB so other programs can use the goggles. Nothing on them changes.">Disconnect</button></span>
+          title={t("Lets go of USB/ADB so other programs can use the goggles. Nothing on them changes.")}>{t("Disconnect")}</button></span>
       {#if app.usbStock}
-        <span class="chip warn" title="PC apps (eyepiece-pc, the PC Display panel) need the tinkerglass USB mode. A power-on start enters it by itself; this does it now, until the goggles restart."><Icon name="alert" size={15} /> DJI USB mode
-          <button class="link" onclick={app.switchUsb} disabled={!!app.busy}>Switch for PC apps</button></span>
+        <span class="chip warn" title={t("PC apps (eyepiece-pc, the PC Display panel) need the tinkerglass USB mode. A power-on start enters it by itself; this does it now, until the goggles restart.")}><Icon name="alert" size={15} /> {t("DJI USB mode")}
+          <button class="link" onclick={app.switchUsb} disabled={!!app.busy}>{t("Switch for PC apps")}</button></span>
       {:else if app.usbRestart}
-        <span class="chip warn" title="This update changed the USB layout; the goggles still run the previous USB rules until they restart."><Icon name="alert" size={15} /> Restart the goggles once to use the new USB mode</span>
+        <span class="chip warn" title={t("This update changed the USB layout; the goggles still run the previous USB rules until they restart.")}><Icon name="alert" size={15} /> {t("Restart the goggles once to use the new USB mode")}</span>
       {/if}
     </div>
     <BootStart />
@@ -166,15 +165,15 @@
   {#if s?.last_crash && s.last_crash !== dismissed && !app.running && !app.busy}
     <div class="note bad">
       <Icon name="alert" />
-      <strong>The mods stopped after a crash.</strong>
+      <strong>{t("The mods stopped after a crash.")}</strong>
       <span class="small mono">{s.last_crash}</span>
       {#if app.suspect && !app.suspect.startsWith("core") && app.suspect !== "loader"}
         <div class="row">
-          <span>Most likely cause: <strong>{app.suspect}</strong>.</span>
-          <button onclick={() => without(app.suspect!)} disabled={!!app.busy}>Reinstall without it</button>
+          <span>{t("Most likely cause:")} <strong>{app.suspect}</strong>.</span>
+          <button onclick={() => without(app.suspect!)} disabled={!!app.busy}>{t("Reinstall without it")}</button>
         </div>
       {/if}
-      <div><button class="ghost" onclick={dismissCrash}>Dismiss</button></div>
+      <div><button class="ghost" onclick={dismissCrash}>{t("Dismiss")}</button></div>
     </div>
   {/if}
 
@@ -183,29 +182,29 @@
       <Icon name="sparkle" />
       <div class="upd-head">
         <div class="upd-copy">
-          <strong>Update available{upd.from !== upd.to ? `: ${upd.from} → ${upd.to}` : ""}</strong>
-          {#if installedMods.length}<span>Review the update{app.backend.ram ? " and choose a permanent install or a try" : " before it is installed"}.</span>{/if}
+          <strong>{upd.from !== upd.to ? t("Update available: {from} → {to}", { from: upd.from, to: upd.to }) : t("Update available")}</strong>
+          {#if installedMods.length}<span>{app.backend.ram ? t("Review the update and choose a permanent install or a try.") : t("Review the update before it is installed.")}</span>{/if}
         </div>
         {#if installedMods.length}
-          <button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> Review update</button>
+          <button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Review update")}</button>
         {/if}
       </div>
       {#if upd.changed.length || upd.core}
         <ul class="small">
           {#each upd.changed as c (c.id)}<li>{c.name} {c.from} → {c.to}</li>{/each}
-          {#if upd.core}<li>tinkerglass' core</li>{/if}
+          {#if upd.core}<li>{t("tinkerglass' core")}</li>{/if}
         </ul>
       {/if}
-      {#if upd.gone.length}<span>Not in this version any more{IS_DEV ? "" : ", so the update removes it"}: <strong>{upd.gone.join(", ")}</strong>.</span>{/if}
+      {#if upd.gone.length}<span>{IS_DEV ? t("Not in this version any more:") : t("Not in this version any more, so the update removes it:")} <strong>{upd.gone.join(", ")}</strong>.</span>{/if}
       {#if installedMods.length}{:else if IS_DEV}
-        <span>Try runs this version until the goggles restart; the installed version comes back afterwards. A persistent update replaces the installed version{app.bootState === "on" ? " and keeps start at power-on" : ""}.</span>
+        <span>{app.bootState === "on" ? t("Try runs this version until the goggles restart; the installed version comes back afterwards. A persistent update replaces the installed version and keeps start at power-on.") : t("Try runs this version until the goggles restart; the installed version comes back afterwards. A persistent update replaces the installed version.")}</span>
         <div class="row">
-          <button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> Update permanently</button>
-          {#if app.backend.ram}<button onclick={() => update(true)} disabled={!!app.busy}><Icon name="play" size={18} /> Try until restart</button>{/if}
+          <button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Update permanently")}</button>
+          {#if app.backend.ram}<button onclick={() => update(true)} disabled={!!app.busy}><Icon name="play" size={18} /> {t("Try until restart")}</button>{/if}
         </div>
       {:else}
-        <span>Everything is installed anew, as one piece. Your settings{app.bootState === "on" ? " and start at power-on" : ""} stay as they are.</span>
-        <div><button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> Update</button></div>
+        <span>{app.bootState === "on" ? t("Everything is installed anew, as one piece. Your settings and start at power-on stay as they are.") : t("Everything is installed anew, as one piece. Your settings stay as they are.")}</span>
+        <div><button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Update")}</button></div>
       {/if}
     </div>
   {/if}
@@ -213,38 +212,38 @@
   {#if down}
     <div class="note warn down">
       <Icon name="alert" />
-      <strong>This site has an older version: {down.from} → {down.to}</strong>
+      <strong>{t("This site has an older version: {from} → {to}", { from: down.from, to: down.to })}</strong>
       {#if down.changed.length || down.core}
         <ul class="small">
           {#each down.changed as c (c.id)}<li>{c.name} {c.from} → {c.to}</li>{/each}
-          {#if down.core}<li>tinkerglass' core</li>{/if}
+          {#if down.core}<li>{t("tinkerglass' core")}</li>{/if}
         </ul>
       {/if}
-      {#if down.gone.length}<span>Not in this version: <strong>{down.gone.join(", ")}</strong>. It is left out; its settings stay on the goggles.</span>{/if}
-      <span>Developer mode only. Installed like an update (a new version directory, checked and switched as a whole). A permanent downgrade that fails its health check is rolled back to the installed version. A try until restart returns to the installed version after restart. Newer settings that the older version does not know are ignored.</span>
+      {#if down.gone.length}<span>{t("Not in this version:")} <strong>{down.gone.join(", ")}</strong>. {t("It is left out; its settings stay on the goggles.")}</span>{/if}
+      <span>{t("Developer mode only. Installed like an update (a new version directory, checked and switched as a whole). A permanent downgrade that fails its health check is rolled back to the installed version. A try until restart returns to the installed version after restart. Newer settings that the older version does not know are ignored.")}</span>
       <div class="row">
         {#if installedMods.length}
-          <button class="danger" onclick={() => downgrade(false)} disabled={!!app.busy}><Icon name="download" size={18} /> Review downgrade</button>
+          <button class="danger" onclick={() => downgrade(false)} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Review downgrade")}</button>
         {:else}
-          {#if app.backend.ram}<button onclick={() => downgrade(true)} disabled={!!app.busy}><Icon name="play" size={18} /> Try until restart</button>{/if}
-          <button class="danger" onclick={() => downgrade(false)} disabled={!!app.busy}><Icon name="download" size={18} /> Downgrade permanently</button>
+          {#if app.backend.ram}<button onclick={() => downgrade(true)} disabled={!!app.busy}><Icon name="play" size={18} /> {t("Try until restart")}</button>{/if}
+          <button class="danger" onclick={() => downgrade(false)} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Downgrade permanently")}</button>
         {/if}
       </div>
     </div>
   {/if}
 
   <div class="tabs" role="tablist">
-    <button role="tab" aria-selected={tab === "mods"} class:active={tab === "mods"} onclick={() => (tab = "mods")}><Icon name="puzzle" size={17} /> Mods</button>
-    <button role="tab" aria-selected={tab === "logs"} class:active={tab === "logs"} onclick={() => (tab = "logs")}><Icon name="log" size={17} /> Logs</button>
-    <button role="tab" aria-selected={tab === "more"} class:active={tab === "more"} onclick={() => (tab = "more")}><Icon name="settings" size={17} /> More</button>
+    <button role="tab" aria-selected={tab === "mods"} class:active={tab === "mods"} onclick={() => (tab = "mods")}><Icon name="puzzle" size={17} /> {t("Mods")}</button>
+    <button role="tab" aria-selected={tab === "logs"} class:active={tab === "logs"} onclick={() => (tab = "logs")}><Icon name="log" size={17} /> {t("Logs")}</button>
+    <button role="tab" aria-selected={tab === "more"} class:active={tab === "more"} onclick={() => (tab = "more")}><Icon name="settings" size={17} /> {t("More")}</button>
   </div>
 
   {#if tab === "mods"}
-    {#if marketplaceError}<p class="small" role="alert">Installed mod metadata: {marketplaceError}</p>{/if}
+    {#if marketplaceError}<p class="small" role="alert">{t("Installed mod metadata: {error}", { error: marketplaceError })}</p>{/if}
     {#if installedMods.length}
       <div class="mods-layout">
         <aside class="mods-rail">
-          <div class="mods-list" role="listbox" aria-label="Installed mods">
+          <div class="mods-list" role="listbox" aria-label={t("Installed mods")}>
             {#each installedMods as m (m.id)}
               {@const active = m.id === selectedId}
               <button type="button" class="mod-item" class:active role="option" aria-selected={active}
@@ -252,16 +251,16 @@
                 <span class="mod-ico"><Icon name={modIcon(m.manifest?.id ?? m.id)} size={18} /></span>
                 <span class="mod-meta">
                   <span class="mod-name">{m.manifest?.name ?? m.id}</span>
-                  <span class="mod-ver muted">{m.version}{marketplace?.mods.find((item) => item.id === m.id)?.incompatible ? " · incompatible" : ""}</span>
+                  <span class="mod-ver muted">{marketplace?.mods.find((item) => item.id === m.id)?.incompatible ? t("{version} · incompatible", { version: m.version }) : m.version}</span>
                 </span>
                 {#if dirtyMods[m.id]}
-                  <span class="unsaved-dot" title="Unsaved changes" aria-label="Unsaved changes"></span>
+                  <span class="unsaved-dot" title={t("Unsaved changes")} aria-label={t("Unsaved changes")}></span>
                 {/if}
               </button>
             {/each}
           </div>
           <button class="add-mods" onclick={() => openInstall("install")} disabled={!!app.busy}>
-            <Icon name="puzzle" size={17} /> Add or remove mods
+            <Icon name="puzzle" size={17} /> {t("Add or remove mods")}
           </button>
         </aside>
         <div class="mods-detail">
@@ -277,10 +276,10 @@
     {:else}
       <div class="card empty">
         <span class="ico"><Icon name="puzzle" size={24} /></span>
-        <h3>No mods installed yet</h3>
-        <p class="muted">Only the core services are installed. Add a mod to see it here.</p>
+        <h3>{t("No mods installed yet")}</h3>
+        <p class="muted">{t("Only the core services are installed. Add a mod to see it here.")}</p>
       </div>
-      <div><button onclick={() => openInstall("install")} disabled={!!app.busy}><Icon name="puzzle" size={18} /> Add or remove mods</button></div>
+      <div><button onclick={() => openInstall("install")} disabled={!!app.busy}><Icon name="puzzle" size={18} /> {t("Add or remove mods")}</button></div>
     {/if}
   {:else if tab === "logs"}
     <Logs />
@@ -289,24 +288,24 @@
       <div class="card">
         <div class="row between">
           <div class="stack tight">
-            <h3>Developer mode</h3>
-            <p class="muted small">A root terminal, the goggles' screen with remote buttons, raw status, experimental mods.</p>
+            <h3>{t("Developer mode")}</h3>
+            <p class="muted small">{t("A root terminal, the goggles' screen with remote buttons, raw status, experimental mods.")}</p>
           </div>
-          <label class="switch"><input type="checkbox" role="switch" checked={app.devMode} disabled={!!app.busy} onchange={(e) => app.setDevMode(e.currentTarget.checked)} /> <span class="small">{app.devMode ? "On" : "Off"}</span></label>
+          <label class="switch"><input type="checkbox" role="switch" checked={app.devMode} disabled={!!app.busy} onchange={(e) => app.setDevMode(e.currentTarget.checked)} /> <span class="small">{app.devMode ? t("On") : t("Off")}</span></label>
         </div>
       </div>
       {#if app.devMode}<Developer />{/if}
       <SystemStats {info} />
       <div class="card danger-zone">
-        <h3>Uninstall</h3>
-        <p class="muted small">Removes tinkerglass from the goggles and brings back their normal menu. Settings and pictures stay unless you remove them too.</p>
+        <h3>{t("Uninstall")}</h3>
+        <p class="muted small">{t("Removes tinkerglass from the goggles and brings back their normal menu. Settings and pictures stay unless you remove them too.")}</p>
         {#if !confirmRemove}
-          <div><button class="danger" onclick={() => (confirmRemove = true)} disabled={!!app.busy}><Icon name="trash" size={18} /> Uninstall…</button></div>
+          <div><button class="danger" onclick={() => (confirmRemove = true)} disabled={!!app.busy}><Icon name="trash" size={18} /> {t("Uninstall…")}</button></div>
         {:else}
           <div class="row">
-            <button class="danger" onclick={() => app.remove(false)} disabled={!!app.busy}>Uninstall, keep settings</button>
-            <button class="danger" onclick={() => app.remove(true)} disabled={!!app.busy}>Uninstall and remove settings</button>
-            <button class="ghost" onclick={() => (confirmRemove = false)}>Cancel</button>
+            <button class="danger" onclick={() => app.remove(false)} disabled={!!app.busy}>{t("Uninstall, keep settings")}</button>
+            <button class="danger" onclick={() => app.remove(true)} disabled={!!app.busy}>{t("Uninstall and remove settings")}</button>
+            <button class="ghost" onclick={() => (confirmRemove = false)}>{t("Cancel")}</button>
           </div>
         {/if}
       </div>

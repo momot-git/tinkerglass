@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -26,18 +27,18 @@ interface AttestOpts extends AuthOpts, ModVariantOpts {
   browser: boolean;
 }
 
-const attest = mod.command("attest").description("sign a mod release with your own identity (sign in with GitHub, Google or Microsoft through Sigstore) and upload the attestation to the mod proxy")
-  .argument("<repository>", "mod repository URL");
+const attest = mod.command("attest").description(t("sign a mod release with your own identity (sign in with GitHub, Google or Microsoft through Sigstore) and upload the attestation to the mod proxy"))
+  .argument("<repository>", t("mod repository URL"));
 modVariantOptions(attest);
 attest
-  .option("--out <file>", "also write the attestation bundle here")
-  .addOption(new Option("--no-upload", "only write the bundle, don't upload it").conflicts(["url", "key", "token"]));
+  .option("--out <file>", t("also write the attestation bundle here"))
+  .addOption(new Option("--no-upload", t("only write the bundle, don't upload it")).conflicts(["url", "key", "token"]));
 // the proxy takes bundles that verify from anyone; an admin key or token also lets it keep ones it cannot verify
 authOptions(attest);
 attest
-  .addOption(new Option("--identity-token <jwt>", "sign with this OIDC identity token instead of signing in").env("SIGSTORE_ID_TOKEN"))
-  .addOption(new Option("--oidc-provider <name>", "identity provider to sign in with").choices(Object.keys(SIGSTORE.connectors)))
-  .option("--no-browser", "print the sign-in URL instead of opening the browser")
+  .addOption(new Option("--identity-token <jwt>", t("sign with this OIDC identity token instead of signing in")).env("SIGSTORE_ID_TOKEN"))
+  .addOption(new Option("--oidc-provider <name>", t("identity provider to sign in with")).choices(Object.keys(SIGSTORE.connectors)))
+  .option("--no-browser", t("print the sign-in URL instead of opening the browser"))
   .action(act<AttestOpts>(async ({ opts, args, out, json }) => {
     // progress is for people; with --json the result is the only line on stdout and the sign-in URL goes to stderr
     const say = (line: string) => { if (!json) out(line); };
@@ -54,11 +55,11 @@ attest
 
     let token = opts.identityToken;
     if (!token) {
-      say(opts.browser ? "opening the browser to sign in…" : "open the sign-in URL below");
+      say(opts.browser ? t("opening the browser to sign in…") : t("open the sign-in URL below"));
       token = await interactiveIdToken({
         issuer: SIGSTORE.oidcIssuer, clientId: SIGSTORE.oidcClientId, connector: provider ? SIGSTORE.connectors[provider] : undefined,
         open: (url) => {
-          if (json) process.stderr.write(`sign-in: ${url}\n`); else say(`sign-in: ${url}`);
+          if (json) process.stderr.write(t("sign-in: {url}\n", { url: url })); else say(`sign-in: ${url}`);
           if (opts.browser) openBrowser(url);
         },
       });

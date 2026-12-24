@@ -1,5 +1,9 @@
 // Decodes the liveview source's H.264 access units with WebCodecs and draws them on a canvas.
 import type { AccessUnit } from "./h264.ts";
+import { createPanelT } from "#tg/panel-i18n";
+import zh from "./i18n-zh.ts";
+
+const t = createPanelT(zh);
 
 /** Can this browser decode H.264 at all (WebCodecs)? */
 export const canDecodeH264 = () => typeof VideoDecoder !== "undefined" && typeof EncodedVideoChunk !== "undefined";
@@ -40,7 +44,7 @@ export class H264Player {
   private async configure(codec: string) {
     const config: VideoDecoderConfig = { codec, optimizeForLatency: true };
     if (!(await VideoDecoder.isConfigSupported(config)).supported) {
-      this.fail(`This browser cannot decode H.264 ${codec}. Use another browser, or tg screencast --source=liveview.`);
+      this.fail(t("This browser cannot decode H.264 {codec}. Use another browser, or tg screencast --source=liveview.", { codec }));
       return;
     }
     if (this.closed) return;
@@ -52,7 +56,7 @@ export class H264Player {
         this.decoder = null;      // the browser has closed it
         this.codec = "";
         this.waitKey = true;
-        this.fail(`the H.264 decoder stopped: ${e.message}`);
+        this.fail(t("the H.264 decoder stopped: {error}", { error: e.message }));
       },
     });
     d.configure(config);

@@ -5,6 +5,7 @@
 // then per sheet a 64-byte header {char name[32]; u16 cell_w, cell_h, frame_w, frame_h, cols,
 // rows; u32 data_off; 16 bytes pad} and the sheets' streams. A text layer is sparse: two sheets
 // (the BF ones, which the loader also uses for the INAV canvas), four rows of cells.
+import { t } from "./text.ts";
 
 export const TEXT_LO = 0x20;
 export const TEXT_HI = 0x5f;
@@ -183,7 +184,7 @@ export function lzwDecode(stream: Uint8Array, expect: number): Uint8Array {
     let entry: number[];
     if (c < free) entry = table[c];
     else if (c === free && prev) entry = [...prev, prev[0]];
-    else throw new Error(`bad code ${c} (free ${free})`);
+    else throw new Error(t("bad code {code} (free {free})", { code: c, free }));
     out.push(...entry);
     if (prev && free < 4096) {
       table[free] = [...prev, entry[0]];
@@ -192,7 +193,7 @@ export function lzwDecode(stream: Uint8Array, expect: number): Uint8Array {
     }
     prev = entry;
   }
-  if (out.length !== expect) throw new Error(`decoded ${out.length} of ${expect} bytes`);
+  if (out.length !== expect) throw new Error(t("decoded {got} of {expected} bytes", { got: out.length, expected: expect }));
   return Uint8Array.from(out);
 }
 
@@ -203,7 +204,7 @@ export type Sheet = {
 
 /** Parse a .dpf into its sheets, pixels decoded. */
 export function readSheets(d: Uint8Array): Sheet[] {
-  if (new TextDecoder().decode(d.subarray(0, 4)) !== "DPF1") throw new Error("not a .dpf");
+  if (new TextDecoder().decode(d.subarray(0, 4)) !== "DPF1") throw new Error(t("not a .dpf"));
   const dv = new DataView(d.buffer, d.byteOffset, d.byteLength);
   const count = dv.getUint16(6, true);
   const out: Sheet[] = [];

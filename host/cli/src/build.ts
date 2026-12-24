@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 // tg dev build — compile the runtime, core modules and mods with the Android NDK
 // and write the bundle (out/tinkerglass-<version>.zip). Every ELF is checked for
 // allowed dependencies; the total code size is checked against the budget.
@@ -39,18 +40,18 @@ export function checkBootRc(rc: string): void {
     `on property:sys.usb.config=${u.config_mode}\n`, `setprop dji.tinkerglass.usb_layout ${u.layout}\n`, `setprop dji.tinkerglass.pong ${u.layout}\n`, `configuration "${u.config_mode}"`, `bcdDevice ${u.mode_bcd}`, `${device.paths.current}/${device.files.usbd}`,
   ];
   const missing = want.filter((w) => !rc.includes(w));
-  if (missing.length) throw new Error(`device/runtime/boot/boot.rc does not match contract usb.*: missing ${missing.map((m) => JSON.stringify(m.trim())).join(", ")}`);
+  if (missing.length) throw new Error(t("device/runtime/boot/boot.rc does not match contract usb.*: missing {join}", { join: missing.map((m) => JSON.stringify(m.trim())).join(", ") }));
 }
 
 /** What to do without an NDK, for tg dev build and tg doctor. */
 export function ndkMissing(): string {
   const where = process.platform === "win32" ? String.raw`%LOCALAPPDATA%\Android\Sdk\ndk\<version>` : process.platform === "darwin" ? "~/Library/Android/sdk/ndk/<version>" : "~/Android/Sdk/ndk/<version>";
-  return "the Android NDK (r25 or newer) is not installed; it is only needed to compile the code that runs on the goggles. " +
-    "Install it with Android Studio (SDK Manager → NDK) or sdkmanager 'ndk;27.1.12297006', or download it from " +
-    "https://developer.android.com/ndk/downloads and unpack it to " + where + " (or set ANDROID_NDK_HOME). " +
-    "Without it: tg web and the commands that read the goggles (status, config, network, logs, doctor) use the bundle " +
-    "CI built for this commit (needs gh, and the commit pushed with CI done; downloaded once per commit), and tg dev push " +
-    "and install take one with --pr=<n> or a zip with --bundle=<zip>.";
+  return t("the Android NDK (r25 or newer) is not installed; it is only needed to compile the code that runs on the goggles. ") +
+    t("Install it with Android Studio (SDK Manager → NDK) or sdkmanager 'ndk;27.1.12297006', or download it from ") +
+    t("https://developer.android.com/ndk/downloads and unpack it to ") + where + t(" (or set ANDROID_NDK_HOME). ") +
+    t("Without it: tg web and the commands that read the goggles (status, config, network, logs, doctor) use the bundle ") +
+    t("CI built for this commit (needs gh, and the commit pushed with CI done; downloaded once per commit), and tg dev push ") +
+    t("and install take one with --pr=<n> or a zip with --bundle=<zip>.");
 }
 
 export function findNdk(): string | null {
@@ -84,7 +85,7 @@ export function run(cmd: string, args: string[]): void {
     execFileSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
   } catch (e) {
     const err = e as { stderr?: Buffer; stdout?: Buffer };
-    throw new Error(`${basename(cmd)} failed:\n${err.stderr?.toString() ?? ""}${err.stdout?.toString() ?? ""}`);
+    throw new Error(t("{value} failed:\n{value2}{value3}", { value: basename(cmd), value2: err.stderr?.toString() ?? "", value3: err.stdout?.toString() ?? "" }));
   }
 }
 
@@ -93,7 +94,7 @@ function expand(base: string, globs: string[], made?: string): string[] {
   const out: string[] = [];
   for (const g of globs) {
     const hits = [base, ...(made ? [made] : [])].flatMap((dir) => globSync(g, { cwd: dir }).map((p) => join(dir, p)).sort());
-    if (!hits.length) throw new Error(`no files match ${g} in ${relative(process.cwd(), base)}`);
+    if (!hits.length) throw new Error(t("no files match {g} in {value}", { g: g, value: relative(process.cwd(), base) }));
     out.push(...hits);
   }
   return out;
@@ -103,16 +104,16 @@ function expand(base: string, globs: string[], made?: string): string[] {
  *  outside the checkout: plain files only, and none replaces a committed one. */
 export function stageGeneratedAssets(modDir: string, from: string, to: string): string[] {
   const entries = readdirSync(from, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1);
-  if (!entries.length) throw new Error(`no generated assets in ${from}`);
-  if (entries.length > device.limits.max_files) throw new Error("generated assets exceed release limits");
+  if (!entries.length) throw new Error(t("no generated assets in {from}", { from: from }));
+  if (entries.length > device.limits.max_files) throw new Error(t("generated assets exceed release limits"));
   mkdirSync(join(to, "assets"), { recursive: true });
   let total = 0;
   for (const entry of entries) {
     const { name } = entry;
-    if (!entry.isFile()) throw new Error(`generated asset ${name} is not a plain file`);
-    if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$/.test(name)) throw new Error(`bad generated asset name ${JSON.stringify(name)}`);
-    if (existsSync(join(modDir, "assets", name))) throw new Error(`generated asset ${name} is already in the mod's assets/`);
-    if ((total += statSync(join(from, name)).size) > device.limits.ram_bytes) throw new Error("generated assets exceed release limits");
+    if (!entry.isFile()) throw new Error(t("generated asset {name} is not a plain file", { name: name }));
+    if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$/.test(name)) throw new Error(t("bad generated asset name {stringify}", { stringify: JSON.stringify(name) }));
+    if (existsSync(join(modDir, "assets", name))) throw new Error(t("generated asset {name} is already in the mod's assets/", { name: name }));
+    if ((total += statSync(join(from, name)).size) > device.limits.ram_bytes) throw new Error(t("generated assets exceed release limits"));
     copyFileSync(join(from, name), join(to, "assets", name));
   }
   return entries.map(({ name }) => name);
@@ -124,7 +125,7 @@ export function readModImages(dir: string, manifest: Manifest): Map<string, Uint
   for (const path of manifest.images ?? []) {
     const file = join(dir, path);
     const size = statSync(file).size;
-    if ((total += size) > device.limits.ram_bytes) throw new Error(`${manifest.id}: images exceed release limits`);
+    if ((total += size) > device.limits.ram_bytes) throw new Error(t("{id}: images exceed release limits", { id: manifest.id }));
     images.set(path, new Uint8Array(readFileSync(file)));
   }
   return images;
@@ -143,7 +144,7 @@ export function discoverMods(root: string): { dir: string; manifest: Manifest }[
   return dirs.map((p) => {
     const file = join(root, p);
     const manifest = validateManifest(JSON.parse(readFileSync(file, "utf8")), p);
-    if (!isCore(manifest.id)) throw new Error(`${p}: device/core only permits core modules`);
+    if (!isCore(manifest.id)) throw new Error(t("{p}: device/core only permits core modules", { p: p }));
     return { dir: dirname(file), manifest };
   });
 }
@@ -177,7 +178,7 @@ function modDirsAt(paths: string[], allowEmpty = false): string[] {
       .map((entry) => join(dir, entry.name))
       .filter((child) => existsSync(join(child, "mod.json"))).sort();
     if (!children.length && !allowEmpty)
-      throw new Error(`${dir}: no mod.json found in this directory or its immediate subdirectories`);
+      throw new Error(t("{dir}: no mod.json found in this directory or its immediate subdirectories", { dir: dir }));
     return children;
   });
 }
@@ -198,14 +199,14 @@ export function selectBuildMods(
   root: string, opts: { only?: string[]; experimental?: boolean; externalMod?: string; coreOnly?: boolean },
 ): { dir: string; manifest: Manifest }[] {
   if (opts.coreOnly && (opts.only || opts.externalMod))
-    throw new Error("--core-only cannot be combined with --only or an explicit mod");
+    throw new Error(t("--core-only cannot be combined with --only or an explicit mod"));
   const discovered = discoverMods(root);
   const readMods = (dirs: string[], kind: string) => {
     const ids = new Set<string>();
     return dirs.map((dir) => {
       const manifest = validateManifest(JSON.parse(readFileSync(join(dir, "mod.json"), "utf8")), dir);
-      if (manifest.schema !== 3) throw new Error(`${dir}: ${kind} mods require manifest schema 3`);
-      if (ids.has(manifest.id)) throw new Error(`duplicate ${kind} mod id ${manifest.id}`);
+      if (manifest.schema !== 3) throw new Error(t("{dir}: {kind} mods require manifest schema 3", { dir: dir, kind: kind }));
+      if (ids.has(manifest.id)) throw new Error(t("duplicate {kind} mod id {id}", { kind: kind, id: manifest.id }));
       ids.add(manifest.id);
       return { dir, manifest };
     });
@@ -229,7 +230,7 @@ export function buildVersion(root: string): string {
   const rev = env ? undefined : gitRev(root);
   const suffix = env || (rev && `dev-${rev}`);
   if (!suffix) return base;
-  if (!/^[a-z0-9][a-z0-9.-]{0,39}$/.test(suffix)) throw new Error(`TG_VERSION_SUFFIX ${JSON.stringify(suffix)}: only a-z, 0-9, "." and "-", at most 40`);
+  if (!/^[a-z0-9][a-z0-9.-]{0,39}$/.test(suffix)) throw new Error(t("TG_VERSION_SUFFIX {stringify}: only a-z, 0-9, \".\" and \"-\", at most 40", { stringify: JSON.stringify(suffix) }));
   return `${base}-${suffix}`;
 }
 
@@ -246,7 +247,7 @@ export function checkPreloadExports(path: string, dynSyms: string): void {
   const wanted: [string, string, string][] = [["tg_mod_init", "FUNC", init], ["tg_mod_id", "OBJECT", mod],
     ["tg_mod_sdk_major", "OBJECT", mod], ["tg_mod_sdk_minor", "OBJECT", mod], ["tg_mod_sdk_patch", "OBJECT", mod]];
   for (const [name, type, fix] of wanted) {
-    if (exported.get(name) !== type) throw new Error(`${path} does not export ${name}: ${fix}`);
+    if (exported.get(name) !== type) throw new Error(t("{path} does not export {name}: {fix}", { path: path, name: name, fix: fix }));
   }
 }
 
@@ -266,7 +267,7 @@ export function checkFlatBootRc(rc: string, cfg: FlatInstallConfig): void {
     "setenv TG_TG_BOOT 1\n",
   ];
   const missing = want.filter((w) => !rc.includes(w));
-  if (missing.length) throw new Error(`device/runtime/boot/boot.flat.rc does not match contract: missing ${missing.map((m) => JSON.stringify(m.trim())).join(", ")}`);
+  if (missing.length) throw new Error(t("device/runtime/boot/boot.flat.rc does not match contract: missing {join}", { join: missing.map((m) => JSON.stringify(m.trim())).join(", ") }));
 }
 
 type BuildOpts = {
@@ -289,7 +290,7 @@ type BuildOpts = {
  *  whole. The tree's generated headers are those of the Goggles 3; a build for other goggles leaves
  *  them alone (`contractHeaders`). */
 export async function build(root: string, opts: BuildOpts = {}): Promise<BuildResult> {
-  requireCheckout("building the mods (without --bundle=<zip>)");
+  requireCheckout(t("building the mods (without --bundle=<zip>)"));
   const before = process.env.TG_PLATFORM;
   const target = (id: string | undefined) => { if (id === undefined) delete process.env.TG_PLATFORM; else process.env.TG_PLATFORM = id; };
   if (opts.platform) target(opts.platform);
@@ -351,7 +352,7 @@ async function buildIn(root: string, out: string, work: string, opts: BuildOpts)
   // Generated contract headers and platform protobuf code must be current.
   const contract = contractHeaders(root, out, mods, log);
   const proto = protoStatus(root);
-  if (!proto.current) throw new Error(`${proto.problem}: run tg dev proto`);
+  if (!proto.current) throw new Error(t("{problem}: run tg dev proto", { problem: String(proto.problem) }));
   for (const mod of mods) checkModProtos(mod.dir, mod.manifest.build?.protos);
   const ndk = findNdk();
   if (!ndk) throw new Error(ndkMissing());
@@ -369,7 +370,7 @@ async function buildIn(root: string, out: string, work: string, opts: BuildOpts)
     const generated = opts.generatedAssets && !isCore(m.id) ? stageGeneratedAssets(dir, resolve(opts.generatedAssets), made) : [];
     const assets = m.assets ? expand(dir, m.assets, generated.length ? made : undefined) : [];
     for (const name of generated)
-      if (!assets.includes(join(made, "assets", name))) throw new Error(`generated asset ${name} matches no entry of assets in ${m.id}'s mod.json`);
+      if (!assets.includes(join(made, "assets", name))) throw new Error(t("generated asset {name} matches no entry of assets in {id}'s mod.json", { name: name, id: m.id }));
     modAssets.set(m.id, assets);
   }
 
@@ -403,8 +404,8 @@ async function buildIn(root: string, out: string, work: string, opts: BuildOpts)
       });
       const dyn = execFileSync(tc.readelf, ["-d", dst]).toString();
       for (const m of dyn.matchAll(/\(NEEDED\)\s+Shared library: \[([^\]]+)\]/g))
-        if (!ALLOWED_NEEDED.has(m[1])) throw new Error(`${relOut} needs ${m[1]}, which is not allowed`);
-      if (/TEXTREL/.test(dyn)) throw new Error(`${relOut} has text relocations`);
+        if (!ALLOWED_NEEDED.has(m[1])) throw new Error(t("{relOut} needs {value}, which is not allowed", { relOut: relOut, value: m[1] }));
+      if (/TEXTREL/.test(dyn)) throw new Error(t("{relOut} has text relocations", { relOut: relOut }));
       if (kind === "preload")
         checkPreloadExports(relOut, execFileSync(tc.readelf, ["--dyn-syms", "--wide", dst], { encoding: "utf8" }));
       return `  ${relOut} (${statSync(dst).size} bytes)`;
@@ -480,14 +481,14 @@ async function buildIn(root: string, out: string, work: string, opts: BuildOpts)
       run(tc.lld, ["-T", join(dir, img.ld), ...(img.ldflags ?? []), "-o", elf, obj]);       // undefined symbols are errors
       run(tc.objcopy, ["-O", "binary", elf, join(stage, rel)]);
       const size = statSync(join(stage, rel)).size;
-      if (size > img.max) throw new Error(`${rel}: ${size} bytes, ${img.max} at most`);
+      if (size > img.max) throw new Error(t("{rel}: {size} bytes, {max} at most", { rel: rel, size: size, max: img.max }));
       files.set(rel, { local: join(stage, rel), mode: "0644", label: "file" });
       say(`  ${rel} (${size} bytes)`);
     }
     for (const a of modAssets.get(m.id)!) {
       if (a.startsWith(made + sep)) say(`  generated assets/${basename(a)} sha256:${await sha256Hex(new Uint8Array(readFileSync(a)))}`);
       const rel = `${rootRel}/assets/${basename(a)}`;
-      if (files.has(rel)) throw new Error(`duplicate asset ${rel}`);
+      if (files.has(rel)) throw new Error(t("duplicate asset {rel}", { rel: rel }));
       mkdirSync(dirname(join(stage, rel)), { recursive: true });
       copyFileSync(a, join(stage, rel));
       files.set(rel, { local: join(stage, rel), mode: "0644", label: "file" });
@@ -580,8 +581,8 @@ async function buildIn(root: string, out: string, work: string, opts: BuildOpts)
 export async function packMod(root: string, dir: string, panelDir?: string, log?: (s: string) => void, only?: string, generatedAssets?: string): Promise<{ zips: string[]; warnings: string[] }> {
   const modDir = resolve(dir);
   const manifest = validateManifest(JSON.parse(readFileSync(join(modDir, "mod.json"), "utf8")), modDir);
-  if (manifest.schema !== 3) throw new Error("standalone mods require manifest schema 3");
-  if (!!manifest.web?.panel !== !!panelDir) throw new Error("provide --panel=<built panel directory> exactly when the manifest declares a panel");
+  if (manifest.schema !== 3) throw new Error(t("standalone mods require manifest schema 3"));
+  if (!!manifest.web?.panel !== !!panelDir) throw new Error(t("provide --panel=<built panel directory> exactly when the manifest declares a panel"));
 
   const targets = platformManifests(manifest, only);
   const panel = new Map<string, Uint8Array>();
@@ -596,11 +597,11 @@ export async function packMod(root: string, dir: string, panelDir?: string, log?
         else if (entry.isFile()) {
           panelBytes += statSync(join(base, path)).size;
           if (panelBytes > device.limits.ram_bytes || panelFiles.length >= device.limits.max_files)
-            throw new Error("panel exceeds release limits");
+            throw new Error(t("panel exceeds release limits"));
           const bytes = new Uint8Array(readFileSync(join(base, path)));
           panel.set(path, bytes);
           panelFiles.push({ path, size: bytes.length, sha256: await sha256Hex(bytes) });
-        } else throw new Error(`unsupported panel entry ${path}`);
+        } else throw new Error(t("unsupported panel entry {path}", { path: path }));
       }
     };
     await collect();
@@ -612,10 +613,10 @@ export async function packMod(root: string, dir: string, panelDir?: string, log?
     for (const warning of r.warnings) warnings.add(warning);
     const bundle = await readBundle(new Uint8Array(readFileSync(join(root, r.zip))), "local");
     const built = bundle.meta.mods.find((m) => m.manifest.id === manifest.id);
-    if (!built) throw new Error(`build did not produce ${manifest.id}`);
+    if (!built) throw new Error(t("build did not produce {id}", { id: manifest.id }));
     const files = new Map(built.files.map((f) => {
       const bytes = bundle.files.get(f.path);
-      if (!bytes) throw new Error(`build lacks ${f.path}`);
+      if (!bytes) throw new Error(t("build lacks {path}", { path: f.path }));
       return [f.path, bytes];
     }));
     const meta: ModReleaseMeta = {

@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // Screenshots. `screenshot`: the goggles' UI alone (the GUI plane that dji_glasses draws, not
 // the video plane), through core.display: write the scale into run/display/
 // screencap.req, the module answers with run/display/screencap.bgra
@@ -32,14 +33,14 @@ export async function screenshot(dev: Device, opts: { scale?: number; opaque?: b
     // core.display answers with the picture, or with why there is none (an older one: nothing)
     const r = await dev.sh(`if [ -f ${shq(cap)} ]; then echo ok; elif [ -f ${shq(err)} ]; then cat ${shq(err)}; fi`);
     if (r.out.trim() === "ok") ready = true;
-    else if (r.out.trim()) throw new Error(`no screenshot: ${r.out.trim()}`);
+    else if (r.out.trim()) throw new Error(t("no screenshot: {trim}", { trim: r.out.trim() }));
   }
-  if (!ready) throw new Error("no screenshot: is a session running with core.display? (status, logs)");
+  if (!ready) throw new Error(t("no screenshot: is a session running with core.display? (status, logs)"));
   const bgra = await dev.pull(cap);
   // an older core.display ignores the scale: accept any of the known sizes
   const { w: W, h: H } = device.screen;
   const scale = SCALES.find((s) => bgra.length === (W / s) * (H / s) * 4);
-  if (!scale) throw new Error(`screenshot has an unexpected size (${bgra.length} bytes)`);
+  if (!scale) throw new Error(t("screenshot has an unexpected size ({length} bytes)", { length: bgra.length }));
   const rgba = bgra;
   for (let i = 0; i < rgba.length; i += 4) {
     const b = rgba[i];
@@ -120,7 +121,7 @@ export function parsePanelLayout(regcfg: string, plane: string): PanelLayout {
   const r = parseRegcfg(regcfg, 0);
   const reg = (name: string, i = 0) => r.get(name)?.[i];
   const W = reg("frame_fmt0_hactive"), H = reg("frame_fmt0_vactive");
-  if (!W || !H) throw new Error("no panel shot: /proc/display/regcfg has no VOP 0 frame size");
+  if (!W || !H) throw new Error(t("no panel shot: /proc/display/regcfg has no VOP 0 frame size"));
   const notes: string[] = [];
   const planes: PanelPlane[] = [];
   const vop0 = plane.split(/^VOP 1\b/m)[0].split(/^VOP 0\b/m)[1] ?? "";
@@ -149,7 +150,7 @@ export function parsePanelLayout(regcfg: string, plane: string): PanelLayout {
     });
   }
   planes.sort((a, b) => a.order - b.order);
-  for (const [flag, what] of [["video_alg_dm_en", "dimming"], ["peaking_ctrl_en", "peaking"], ["zebra_ctrl_en", "zebra"], ["fcolor_ctrl_en", "false colour"], ["clip_dp_ctrl_en", "output clipping/gamma"]] as const)
+  for (const [flag, what] of [["video_alg_dm_en", t("dimming")], ["peaking_ctrl_en", t("peaking")], ["zebra_ctrl_en", t("zebra")], ["fcolor_ctrl_en", t("false colour")], ["clip_dp_ctrl_en", t("output clipping/gamma")]] as const)
     if (reg(flag)) notes.push(`${what} is on in the display and not drawn`);
   const m = Array.from({ length: 9 }, (_, k) => reg(`video_y2r_0_reg_csc_matrix${k}`));
   const csc = m.every((v) => v !== undefined)
@@ -228,12 +229,12 @@ async function readPhys(dev: Device, ranges: { addr: number; len: number }[]): P
     return { off, pages, len: r.len, cmd: `dd if=/dev/mem bs=4096 skip=${Math.floor(r.addr / 4096)} count=${pages} 2>/dev/null` };
   });
   const dd = await dev.sh(`{ ${reads.map((r) => r.cmd).join("; ")}; } > ${PANEL_TMP}`);
-  if (dd.code !== 0) throw new Error(`no panel shot: reading /dev/mem failed (${dd.out.trim()})`);
+  if (dd.code !== 0) throw new Error(t("no panel shot: reading /dev/mem failed ({trim})", { trim: dd.out.trim() }));
   let raw: Uint8Array;
   try { raw = await dev.pull(PANEL_TMP); } finally { await dev.sh(`rm -f ${PANEL_TMP}`); }
   let at = 0;
   return reads.map((r) => {
-    if (raw.length < at + r.off + r.len) throw new Error("no panel shot: short read from /dev/mem");
+    if (raw.length < at + r.off + r.len) throw new Error(t("no panel shot: short read from /dev/mem"));
     const b = raw.subarray(at + r.off, at + r.off + r.len);
     at += r.pages * 4096;
     return b;
@@ -245,10 +246,10 @@ async function readPhys(dev: Device, ranges: { addr: number; len: number }[]): P
 export async function panelShot(dev: Device, opts: { scale?: number } = {}): Promise<Shot> {
   const scale = SCALES.includes(opts.scale ?? 1) ? (opts.scale ?? 1) : 1;
   const st = await dev.sh("cat /proc/display/regcfg; echo __tg_planes__; cat /proc/display/plane");
-  if (st.code !== 0) throw new Error(`no panel shot: cannot read /proc/display (${st.out.trim()})`);
+  if (st.code !== 0) throw new Error(t("no panel shot: cannot read /proc/display ({trim})", { trim: st.out.trim() }));
   const [regcfg, plane = ""] = st.out.split("__tg_planes__");
   const layout = parsePanelLayout(regcfg, plane);
-  if (!layout.planes.length) throw new Error("no panel shot: VOP 0 has no enabled plane with a readable buffer");
+  if (!layout.planes.length) throw new Error(t("no panel shot: VOP 0 has no enabled plane with a readable buffer"));
   const ranges = layout.planes.map(planeRanges);
   const flat = await readPhys(dev, ranges.flat());
   let k = 0;

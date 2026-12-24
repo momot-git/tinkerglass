@@ -1,3 +1,4 @@
+import { t as tr } from "../../core/src/i18n.ts";
 // `tg screencast`: a Screen Cast session (mods/screencast/web/cast.ts) over USB or TCP, its
 // frames written to ffplay, stdout, a file or local TCP clients.
 import { spawn } from "node:child_process";
@@ -39,7 +40,7 @@ const HEALTH_EVERY_MS = 5000;
 export function parseEndpoint(s: string): Endpoint {
   const m = /^([^:\s]+)(?::(\d+))?$/.exec(s);
   const port = m?.[2] === undefined ? DEFAULTS.port : Number(m[2]);
-  if (!m || port < 1 || port > 65535) throw new Error(`--host must be HOST or HOST:PORT (port 1..65535), not "${s}"`);
+  if (!m || port < 1 || port > 65535) throw new Error(tr("--host must be HOST or HOST:PORT (port 1..65535), not \"{s}\"", { s: s }));
   return { host: m[1], port };
 }
 
@@ -68,11 +69,11 @@ export function socketPipe(sock: Socket): Pipe {
     if (queued > QUEUE_HIGH) sock.pause();
   });
   sock.on("error", lose);
-  sock.on("end", () => lose(new Error("the bridge closed the connection")));
-  sock.on("close", () => lose(new Error("connection closed")));
+  sock.on("end", () => lose(new Error(tr("the bridge closed the connection"))));
+  sock.on("close", () => lose(new Error(tr("connection closed"))));
   return {
     async send(data) {
-      if (lost || sock.destroyed) throw lost ?? new Error("connection closed");
+      if (lost || sock.destroyed) throw lost ?? new Error(tr("connection closed"));
       if (sock.write(data)) return;
       await new Promise<void>((ok, fail) => {
         const done = () => {
@@ -108,8 +109,8 @@ export function socketPipe(sock: Socket): Pipe {
 function connectBridge(e: Endpoint): Promise<Socket> {
   return new Promise<Socket>((ok, fail) => {
     const sock = connect({ host: e.host, port: e.port });
-    const t = setTimeout(() => { sock.destroy(); fail(new Error(`${e.host}:${e.port}: no answer within ${CONNECT_MS / 1000} s`)); }, CONNECT_MS);
-    sock.once("error", (err) => { clearTimeout(t); fail(new Error(`${e.host}:${e.port}: ${err.message}`)); });
+    const t = setTimeout(() => { sock.destroy(); fail(new Error(tr("{host}:{port}: no answer within {value} s", { host: e.host, port: e.port, value: CONNECT_MS / 1000 }))); }, CONNECT_MS);
+    sock.once("error", (err) => { clearTimeout(t); fail(new Error(tr("{host}:{port}: {message}", { host: e.host, port: e.port, message: err.message }))); });
     sock.once("connect", () => {
       clearTimeout(t);
       sock.removeAllListeners("error");
@@ -124,7 +125,7 @@ function connectBridge(e: Endpoint): Promise<Socket> {
 async function openBridge(o: ScreencastOpts): Promise<Pipe> {
   const udp = o.discoveryPort ?? DISCOVERY_PORT;
   const e = o.host ? parseEndpoint(o.host) : await discover(o.log, udp);
-  if (!e) throw new Error(`no Screen Cast bridge answered discovery on UDP ${udp} (switch More → tinkerglass → Mods → Network on (tg network picks hotspot or join), switch Screen Cast on with the switch at the top of its page (More → tinkerglass → Mods → Screen Cast), and join the same network; a discovery_port other than ${DISCOVERY_PORT} needs --discovery-port)`);
+  if (!e) throw new Error(tr("no Screen Cast bridge answered discovery on UDP {udp} (switch More → tinkerglass → Mods → Network on (tg network picks hotspot or join), switch Screen Cast on with the switch at the top of its page (More → tinkerglass → Mods → Screen Cast), and join the same network; a discovery_port other than {DISCOVERY_PORT} needs --discovery-port)", { udp: udp, DISCOVERY_PORT: DISCOVERY_PORT }));
   o.log(`connecting to ${e.host}:${e.port}`);
   return socketPipe(await connectBridge(e));
 }
@@ -159,7 +160,7 @@ function tcpSink(port: number, info: Info, log: (s: string) => void, fail: (why:
   const stream = new Writable({
     write(chunk: Uint8Array, _enc: string, done: () => void) {
       for (const s of clients) {
-        if (s.writableLength > CLIENT_BACKLOG_BYTES) { log("dropping a slow TCP client"); s.destroy(); clients.delete(s); }
+        if (s.writableLength > CLIENT_BACKLOG_BYTES) { log(tr("dropping a slow TCP client")); s.destroy(); clients.delete(s); }
         else s.write(chunk);
       }
       done();
@@ -181,7 +182,7 @@ export function makeSink(o: ScreencastOpts, info: Info, fail: (why: string) => v
       process.stdout.on("error", (e) => fail(`stdout: ${e.message}`));
       return {
         stream: process.stdout,
-        close: async () => { if (!await bounded(new Promise<void>((ok) => process.stdout.write("", () => ok())))) fail(`stdout: ${UNWRITTEN}`); },
+        close: async () => { if (!await bounded(new Promise<void>((ok) => process.stdout.write(tr(""), () => ok())))) fail(`stdout: ${UNWRITTEN}`); },
       };
     case "file": {
       const ws = createWriteStream(o.file!);
@@ -202,7 +203,7 @@ export function makeSink(o: ScreencastOpts, info: Info, fail: (why: string) => v
         child.on("error", (e) => { fail(`ffplay: ${e.message} (install ffmpeg, or use --out)`); gone(); });
         child.on("exit", (code, signal) => {
           // a player that fails while it plays what was left is a failure too; only our own SIGTERM is not
-          if (code === 0 && !closing) stopped("ffplay closed");
+          if (code === 0 && !closing) stopped(tr("ffplay closed"));
           else if (code !== 0 && !killed) fail(`ffplay ${code === null ? `killed by ${signal}` : `exited with ${code}`}`);
           gone();
         });
@@ -227,18 +228,18 @@ export function pickGoggles(devs: USBDevice[], serial?: string): USBDevice {
   const dji = devs.filter((d) => d.vendorId === device.usb.vid);
   if (serial !== undefined) {
     const d = dji.find((x) => x.serialNumber === serial);
-    if (!d) throw new Error(`no goggles with serial ${serial} on USB`);
+    if (!d) throw new Error(tr("no goggles with serial {serial} on USB", { serial: serial }));
     return d;
   }
   const d = dji.find((x) => /goggle/i.test(x.productName ?? "")) ?? dji[0];
-  if (!d) throw new Error("no goggles on USB");
+  if (!d) throw new Error(tr("no goggles on USB"));
   return d;
 }
 
 async function goggles(serial?: string): Promise<USBDevice> {
   let mod: { WebUSB: new (o: { allowAllDevices: boolean }) => USB };
   try { mod = await import("usb"); }    // native (libusb): loaded only when a cast starts
-  catch { throw new Error("the 'usb' package is missing (pnpm install; on Linux it needs libusb)"); }
+  catch { throw new Error(tr("the 'usb' package is missing (pnpm install; on Linux it needs libusb)")); }
   return pickGoggles(await new mod.WebUSB({ allowAllDevices: true }).getDevices(), serial);
 }
 
@@ -248,7 +249,7 @@ export async function screencast(o: ScreencastOpts): Promise<string> {
   const usb = networked ? undefined : await goggles(o.serial);
   // over USB this program's one connection (the highest free link interface: the web app takes
   // only the first); the stream goes on it
-  const link = usb ? await connectLink(usb, Role.CLI, "tg screencast", { order: "last-first" }).catch(async (e) => { await usb.close().catch(() => {}); throw e; }) : undefined;
+  const link = usb ? await connectLink(usb, Role.CLI, tr("tg screencast"), { order: "last-first" }).catch(async (e) => { await usb.close().catch(() => {}); throw e; }) : undefined;
   const pipe = networked ? await openBridge(o) : undefined;
   const health = new Health(false);
   const out: { sink?: Sink } = {};       // made at the first frame, when its format is known
@@ -264,7 +265,7 @@ export async function screencast(o: ScreencastOpts): Promise<string> {
       onFrame: (data, info, _pts, au) => {
         const s = (out.sink ??= makeSink(o, info, fail, stopped)).stream;
         if (dropping && s.writableLength <= BACKLOG_BYTES / 2 && (!au || au.key)) dropping = false;
-        if (!dropping && s.writableLength > BACKLOG_BYTES) { dropping = true; o.log("the sink is too slow: dropping frames"); }
+        if (!dropping && s.writableLength > BACKLOG_BYTES) { dropping = true; o.log(tr("the sink is too slow: dropping frames")); }
         if (!dropping) s.write(data);
       },
     });
@@ -281,7 +282,7 @@ export async function screencast(o: ScreencastOpts): Promise<string> {
     : `casting the liveview stream, H.264 ${info.w}x${info.h}`);
   // with --stdout the frames own stdout and the health lines would only add noise on stderr
   const report = o.sink === "stdout" ? undefined : setInterval(() => o.log(healthLine(health.snapshot())), HEALTH_EVERY_MS);
-  const interrupt = () => void running.stop("stopped here");
+  const interrupt = () => void running.stop(tr("stopped here"));
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", interrupt);
   const why = await running.ended;

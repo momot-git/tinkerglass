@@ -1,5 +1,9 @@
 // Screen Cast's network defaults (mod.json `config`), for `tg screencast --host` and `--discover`.
 import manifest from "../mod.json" with { type: "json" };
+import { createPanelT } from "#tg/panel-i18n";
+import zh from "./i18n-zh.ts";
+
+const t = createPanelT(zh);
 
 const c = manifest.config;
 export const DEFAULTS = { port: Number(c.port.default), discoveryPort: Number(c.discovery_port.default) };
@@ -9,4 +13,4 @@ export const LISTENER_FIELDS = ["port", "discovery", "discovery_port"] as const;
 
 /** Why a port setting is refused, or null; the bridge would use the default for it. */
 export const portError = (v: string): string | null =>
-  /^[1-9]\d{0,4}$/.test(v) && Number(v) <= 65535 ? null : "a port is a number from 1 to 65535";
+  /^[1-9]\d{0,4}$/.test(v) && Number(v) <= 65535 ? null : t("a port is a number from 1 to 65535");

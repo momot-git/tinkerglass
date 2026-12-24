@@ -2,6 +2,10 @@
 // (src/net_config.c). Shared by the panel and `tg network`.
 import contract from "../contract.json" with { type: "json" };
 import manifest from "../mod.json" with { type: "json" };
+import { createPanelT } from "#tg/panel-i18n";
+import zh from "./i18n-zh.ts";
+
+const t = createPanelT(zh);
 
 /** Which link the switch brings up; there is no off: the switch is the only on/off. */
 export type Mode = "hotspot" | "join";
@@ -75,30 +79,30 @@ function badText(s: string, ascii: boolean): boolean {
 export function invalid(field: Field, value: string): string | null {
   switch (field) {
     case "mode":
-      return MODES.includes(value as Mode) ? null : "must be hotspot or join (use the Network switch to stop the link)";
+      return MODES.includes(value as Mode) ? null : t("must be hotspot or join (use the Network switch to stop the link)");
     case "ssid":
     case "ap_ssid": {
       const n = utf8.encode(value).length;
       if (field === "ssid" && n === 0) return null;
-      if (n < 1 || n > LIMITS.ssidMax) return `must be 1 to ${LIMITS.ssidMax} bytes${n ? ` (this is ${n})` : ""}`;
-      return badText(value, false) ? "cannot contain quotes, backslashes or control characters" : null;
+      if (n < 1 || n > LIMITS.ssidMax) return n ? t("must be 1 to {max} bytes (this is {n})", { max: LIMITS.ssidMax, n }) : t("must be 1 to {max} bytes", { max: LIMITS.ssidMax });
+      return badText(value, false) ? t("cannot contain quotes, backslashes or control characters") : null;
     }
     case "psk":
     case "ap_psk":
-      if (badText(value, true)) return "cannot contain quotes, backslashes, control or non-ASCII characters";
+      if (badText(value, true)) return t("cannot contain quotes, backslashes, control or non-ASCII characters");
       return value.length && (value.length < LIMITS.pskMin || value.length > LIMITS.pskMax)
-        ? `must be empty (an open network) or ${LIMITS.pskMin} to ${LIMITS.pskMax} characters (this is ${value.length})` : null;
+        ? t("must be empty (an open network) or {min} to {max} characters (this is {len})", { min: LIMITS.pskMin, max: LIMITS.pskMax, len: value.length }) : null;
     case "channel":
       return /^\d{1,3}$/.test(value) && Number(value) >= LIMITS.channelMin && Number(value) <= LIMITS.channelMax
-        ? null : `must be ${LIMITS.channelMin} to ${LIMITS.channelMax}`;
+        ? null : t("must be {min} to {max}", { min: LIMITS.channelMin, max: LIMITS.channelMax });
     case "channel_5g":
-      return CHANNELS_5G.includes(value) ? null : `must be ${CHANNELS_5G.join(", ")}`;
+      return CHANNELS_5G.includes(value) ? null : t("must be {options}", { options: CHANNELS_5G.join(", ") });
     case "hotspot_5g":
-      return ["0", "1", "false", "true", "off", "on"].includes(value) ? null : "must be on or off";
+      return ["0", "1", "false", "true", "off", "on"].includes(value) ? null : t("must be on or off");
     case "band":
-      return bandOf(value) ? null : `must be ${BANDS.join(", ")}`;
+      return bandOf(value) ? null : t("must be {options}", { options: BANDS.join(", ") });
     case "country":
-      return value === "" || countries.has(value) ? null : "must be a two-letter country code in capitals (US, DE, JP …), or empty";
+      return value === "" || countries.has(value) ? null : t("must be a two-letter country code in capitals (US, DE, JP …), or empty");
   }
 }
 
@@ -130,7 +134,7 @@ export function problems(n: Partial<Network>): Partial<Record<Field, string>> {
     const why = invalid(f, String(v));
     if (why) out[f] = why;
   }
-  if (n.mode === "join" && n.ssid === "") out.ssid = "is needed to join a network";
+  if (n.mode === "join" && n.ssid === "") out.ssid = t("is needed to join a network");
   return out;
 }
 

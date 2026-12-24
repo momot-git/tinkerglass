@@ -2,6 +2,10 @@
 // stream is in. Pure (a clock is passed in); the panel draws a Snapshot, `tg screencast` prints
 // healthLine() of it.
 import { PIXFMT, type Info, type Stat } from "./wire.ts";
+import { createPanelT } from "#tg/panel-i18n";
+import zh from "./i18n-zh.ts";
+
+const tr = createPanelT(zh);
 
 /** No frame for this long: the stream is stalled. */
 export const STALL_MS = 1000;
@@ -187,17 +191,17 @@ export class Health {
     const key = this.info?.pixfmt === PIXFMT.H264;
     let state: StreamState, detail: string;
     if (this.reason !== null) { state = "ended"; detail = this.reason; }
-    else if (!this.info) { state = "connecting"; detail = "starting the bridge on the goggles"; }
+    else if (!this.info) { state = "connecting"; detail = tr("starting the bridge on the goggles"); }
     else if (since === null || (this.shows && this.drawn === 0 && since <= STALL_MS)) {
       state = "waiting";
-      detail = key ? "waiting for a key frame" : "waiting for the first frame";
+      detail = key ? tr("waiting for a key frame") : tr("waiting for the first frame");
     } else if (since > STALL_MS) {
       state = "stalled";
-      detail = `no frame for ${(since / 1000).toFixed(1)} s`;
+      detail = tr("no frame for {seconds} s", { seconds: (since / 1000).toFixed(1) });
     } else if (this.shows && this.lastShown !== null && t - this.lastShown > STALL_MS) {
       // frames still arrive but the player stopped drawing them (a decoder that failed)
       state = "stalled";
-      detail = `nothing drawn for ${((t - this.lastShown) / 1000).toFixed(1)} s`;
+      detail = tr("nothing drawn for {seconds} s", { seconds: ((t - this.lastShown) / 1000).toFixed(1) });
     } else { state = "live"; detail = ""; }
     return {
       state, detail, info: this.info, now: this.closed, fpsHistory: [...this.fps], mbpsHistory: [...this.mbps],

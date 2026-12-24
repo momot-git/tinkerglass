@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // A connected goggle, as seen by host code. Two transports implement it:
 // WebUSB + ya-webadb in the browser (host/web) and the adb binary in Node
 // (host/cli). Everything above this file is transport-independent.
@@ -48,7 +49,7 @@ export function parseRc(raw: string): ShellResult {
 /** Run and throw with the output when the exit code is not 0. */
 export async function shOk(dev: Device, cmd: string): Promise<string> {
   const r = await dev.sh(cmd);
-  if (r.code !== 0) throw new Error(`\`${cmd.slice(0, 80)}\` failed (${r.code}): ${r.out.trim().slice(-400)}`);
+  if (r.code !== 0) throw new Error(t("`{slice}` failed ({code}): {slice2}", { slice: cmd.slice(0, 80), code: r.code, slice2: r.out.trim().slice(-400) }));
   return r.out;
 }
 

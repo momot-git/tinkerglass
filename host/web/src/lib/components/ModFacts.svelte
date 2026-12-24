@@ -4,7 +4,8 @@
   import { modReleaseUrl, type ModSource } from "#core/mod/source.ts";
   import { maturityLabel, isGitHubSource, safeModLink } from "#web/mod-catalog.ts";
   import Icon from "./Icon.svelte";
-  import { isTrusted, trustReason, type ModTrust } from "#core/mod/trust.ts";
+  import { isTrusted, TRUST_POLICY, type ModTrust } from "#core/mod/trust.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import ModStats from "./ModStats.svelte";
 
   let { manifest, source, tag, stars = null, downloads = null, attestations = null, trust }: {
@@ -20,13 +21,19 @@
   const sourceUrl = $derived(source?.url ?? safeModLink(manifest.links?.source));
   const github = $derived(isGitHubSource(source, sourceUrl));
   const maturity = $derived(modMaturity(manifest));
+  const untrustedTitle = $derived.by(() => {
+    if (!trust) return "";
+    const found = attestations ? t(attestations === 1 ? "{n} attestation, but none" : "{n} attestations, but none", { n: attestations }) : t("no attestation");
+    const built = trust.provenance ? t("; it was built by GitHub Actions from its own repository") : "";
+    return t("Not trusted: {found} from the {org} organization or a tinkerglass maintainer{built}", { found, org: TRUST_POLICY.org, built });
+  });
 </script>
 
 <div class="facts">
   <ModStats {stars} {downloads} {attestations} {trust} />
-  {#if sourceUrl}<a class="fact link" href={source && tag ? modReleaseUrl(source, tag) : sourceUrl}>{#if github}<Icon name="github" size={14} />{/if} {github ? "GitHub" : "Source"} ↗</a>{/if}
-  {#if maturity !== "stable"}<span class="fact warn">{maturityLabel(maturity)}</span>{/if}
-  {#if trust && !isTrusted(trust)}<span class="fact bad" title={trustReason(trust, attestations)}>Untrusted</span>{/if}
+  {#if sourceUrl}<a class="fact link" href={source && tag ? modReleaseUrl(source, tag) : sourceUrl}>{#if github}<Icon name="github" size={14} />{/if} {github ? "GitHub" : t("Source")} ↗</a>{/if}
+  {#if maturity !== "stable"}<span class="fact warn">{t(maturityLabel(maturity))}</span>{/if}
+  {#if trust && !isTrusted(trust)}<span class="fact bad" title={untrustedTitle}>{t("Untrusted")}</span>{/if}
 </div>
 
 <style>

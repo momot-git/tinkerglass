@@ -12,6 +12,8 @@
   import VersionSelect from "#web/components/VersionSelect.svelte";
   import ModAttestations from "#web/components/ModAttestations.svelte";
   import { highlightJson } from "#web/json-highlight.ts";
+  import { t } from "#web/i18n.svelte.ts";
+  import { capabilityLabel, companionLabel, modDescription, modName, modSummary } from "#web/mod-text.ts";
 
   let { target }: { target: ModDetailsTarget } = $props();
 
@@ -29,7 +31,7 @@
     const options = versionOptions(detail.versions, (release) => !!detail?.installedVariants?.includes(modVariantKey(release)));
     const current = modVariantKey({ tag: detail.tag, sha256: detail.digest });
     return options.some((option) => option.value === current)
-      ? options : [{ value: current, label: `${detail.tag} (not compatible)`, disabled: true }, ...options];
+      ? options : [{ value: current, label: t("{tag} (not compatible)", { tag: detail.tag }), disabled: true }, ...options];
   });
   const homepage = $derived(safeModLink(manifest?.links?.homepage));
   const issues = $derived(safeModLink(manifest?.links?.issues));
@@ -75,31 +77,31 @@
 <svelte:head>
   <title
     >{manifest
-      ? `${manifest.name} — tinkerglass`
-      : "Mod details — tinkerglass"}</title
+      ? `${modName(manifest)} — tinkerglass`
+      : t("Mod details — tinkerglass")}</title
   >
 </svelte:head>
 
 <section class="wrap stack page">
   <div>
     <a href={installed ? resolve("/app") : resolve("/mods")}>
-      ← {installed ? "Back to app" : "All mods"}
+      ← {installed ? t("Back to app") : t("All mods")}
     </a>
   </div>
   {#if loading}
-    <p role="status" class="muted">Loading mod details…</p>
+    <p role="status" class="muted">{t("Loading mod details…")}</p>
   {:else if error}
     <div class="card">
       <p role="alert">{error}</p>
-      <div><button onclick={() => retry++}>Retry</button></div>
+      <div><button onclick={() => retry++}>{t("Retry")}</button></div>
     </div>
   {:else if detail && manifest}
     <header class="card hero">
       <div class="title">
-        <h1>{manifest.name}</h1>
-        {#if manifest.authors?.length}<p class="muted byline">by <AuthorLinks authors={manifest.authors} /></p>{/if}
+        <h1>{modName(manifest)}</h1>
+        {#if manifest.authors?.length}<p class="muted byline">{t("by")} <AuthorLinks authors={manifest.authors} /></p>{/if}
       </div>
-      <p class="lead">{manifest.summary}</p>
+      <p class="lead">{modSummary(manifest)}</p>
       {#if detail.source && detail.tag && detail.digest && detail.versions?.length}
         <div class="version-box"><VersionSelect options={versionChoices} value={modVariantKey({ tag: detail.tag, sha256: detail.digest })} onchange={(value) => {
           if (!detail?.source) return;
@@ -113,35 +115,35 @@
       {/if}
       <ModFacts {manifest} source={detail.source} tag={detail.tag} stars={detail.stars} downloads={detail.downloads} attestations={detail.attestations} trust={detail.trust} />
       {#if detail.yanked !== undefined}<p class="note warn" role="alert">
-          Yanked{detail.yanked ? `: ${detail.yanked}` : ""}
+          {detail.yanked ? t("Yanked: {reason}", { reason: detail.yanked }) : t("Yanked")}
         </p>{/if}
     </header>
 
     {#if manifest.description}
       <section class="card section">
-        <h2>About</h2>
-        <p class="description">{manifest.description}</p>
+        <h2>{t("About")}</h2>
+        <p class="description">{modDescription(manifest)}</p>
       </section>
     {/if}
     <section class="card section">
-      <h2>Mod details</h2>
+      <h2>{t("Mod details")}</h2>
       <dl>
         <div>
-          <dt>Mod ID</dt>
+          <dt>{t("Mod ID")}</dt>
           <dd><code>{manifest.id}</code></dd>
         </div>
         <div>
-          <dt>Manifest schema</dt>
+          <dt>{t("Manifest schema")}</dt>
           <dd>{manifest.schema}</dd>
         </div>
         {#if manifest.authors?.length}<div>
-            <dt>Authors</dt>
+            <dt>{t("Authors")}</dt>
             <dd>
               <AuthorLinks authors={manifest.authors} />
             </dd>
           </div>{/if}
         {#if manifest.license}<div>
-            <dt>License</dt>
+            <dt>{t("License")}</dt>
             <dd>
               {#if licenseUrl}<a href={licenseUrl}>
                   {manifest.license}
@@ -149,69 +151,69 @@
             </dd>
           </div>{/if}
         {#if manifest.schema === 3}<div>
-            <dt>SDK compatibility</dt>
+            <dt>{t("SDK compatibility")}</dt>
             <dd><code>{manifest.sdk}</code></dd>
           </div>{/if}
         {#if manifest.schema === 3}<div>
-            <dt>Compatible platforms / firmware</dt>
+            <dt>{t("Compatible platforms / firmware")}</dt>
             <dd>{Object.entries(manifest.platforms).map(([platform, range]) => `${platform} ${range}`).join(", ")}</dd>
           </div>
         {:else if manifest.firmware?.length}<div>
-            <dt>Tested firmware</dt>
+            <dt>{t("Tested firmware")}</dt>
             <dd>{manifest.firmware.join(", ")}</dd>
           </div>{/if}
         {#if detail.tag}<div>
-            <dt>Release tag</dt>
+            <dt>{t("Release tag")}</dt>
             <dd><code>{detail.tag}</code></dd>
           </div>{/if}
         {#if detail.digest}<div>
-            <dt>Archive SHA-256</dt>
+            <dt>{t("Archive SHA-256")}</dt>
             <dd><code>{detail.digest}</code></dd>
           </div>{/if}
         {#if homepage}<div>
-            <dt>Homepage</dt>
+            <dt>{t("Homepage")}</dt>
             <dd><a href={homepage}>{homepage}</a></dd>
           </div>{/if}
         {#if issues}<div>
-            <dt>Issues</dt>
+            <dt>{t("Issues")}</dt>
             <dd><a href={issues}>{issues}</a></dd>
           </div>{/if}
         {#if manifest.links?.companions?.length}
           <div>
-            <dt>Companions</dt>
+            <dt>{t("Companions")}</dt>
             <dd>
               {#each manifest.links.companions as companion, i}{i
                   ? ", "
                   : ""}{#if safeModLink(companion.url)}<a
                     href={safeModLink(companion.url) ?? undefined}
                   >
-                    {companion.label}
-                  </a>{:else}{companion.label}{/if}{/each}
+                    {companionLabel(companion)}
+                  </a>{:else}{companionLabel(companion)}{/if}{/each}
             </dd>
           </div>
         {/if}
       </dl>
       <details class="manifest">
-        <summary>Complete manifest</summary>
-        <p class="small muted">Includes build, settings, data slots, menu entries and declared links.</p>
+        <summary>{t("Complete manifest")}</summary>
+        <p class="small muted">{t("Includes build, settings, data slots, menu entries and declared links.")}</p>
         <pre><code>{#each highlightJson(manifest) as token}<span class={token.kind}>{token.text}</span>{/each}</code></pre>
       </details>
     </section>
     {#if manifest.capabilities?.length}
       <section class="card section">
-        <h2>Declared behavior</h2>
+        <h2>{t("Declared behavior")}</h2>
         <ul>
           {#each manifest.capabilities as capability}<li>
-              {capability}
+              {capabilityLabel(capability)}
             </li>{/each}
         </ul>
       </section>
     {/if}
     {#if (manifest.requires && Object.keys(manifest.requires).length) || (manifest.conflicts && Object.keys(manifest.conflicts).length)}
       <section class="card section">
-        <h2>Compatibility</h2>
+        <h2>{t("Compatibility")}</h2>
         {#if manifest.requires && Object.keys(manifest.requires).length}
-          <h3>Requires</h3>
+          <h3>{t("Requires")}</h3>
           <ul>
             {#each manifest.schema === 3 ? Object.entries(manifest.requires) : manifest.requires.map( (id) => [id, ""], ) as [id, range]}<li>
                 <code>{id}</code>{range ? ` ${range}` : ""}
@@ -219,7 +221,7 @@
           </ul>
         {/if}
         {#if manifest.conflicts && Object.keys(manifest.conflicts).length}
-          <h3>Conflicts</h3>
+          <h3>{t("Conflicts")}</h3>
           <ul>
             {#each manifest.schema === 3 ? Object.entries(manifest.conflicts) : manifest.conflicts.map( (id) => [id, ""], ) as [id, range]}<li>
                 <code>{id}</code>{range ? ` ${range}` : ""}

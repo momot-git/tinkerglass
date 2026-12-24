@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 import { createHash } from "node:crypto";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -46,14 +47,14 @@ export interface ReviewDeps {
 }
 
 const TITLES: Record<string, string> = {
-  topic: "Repository topic",
-  release: "Release",
-  assets: "Release archives",
-  size: "Archive size",
-  valid: "Archive contents",
-  provenance: "Build provenance",
-  "build-workflow": "Build workflow",
-  generated: "Files not in git",
+  topic: t("Repository topic"),
+  release: t("Release"),
+  assets: t("Release archives"),
+  size: t("Archive size"),
+  valid: t("Archive contents"),
+  provenance: t("Build provenance"),
+  "build-workflow": t("Build workflow"),
+  generated: t("Files not in git"),
 };
 
 const API = "https://api.github.com";
@@ -99,12 +100,12 @@ export async function reviewModRelease(
 
   try {
     const repository = await json(`${API}/repos/${path}`);
-    if (repository.status !== 200) set("topic", "fail", repository.status === 404 ? "repository not found" : `GitHub answered HTTP ${repository.status}`);
+    if (repository.status !== 200) set("topic", "fail", repository.status === 404 ? t("repository not found") : t("GitHub answered HTTP {status}", { status: repository.status }));
     else {
-      try { requireGitHubModTopic(repository.body, source.url); set("topic", "pass", 'has the "tinkerglass-mod" topic'); }
+      try { requireGitHubModTopic(repository.body, source.url); set("topic", "pass", t("has the \"tinkerglass-mod\" topic")); }
       catch (error) {
         if (!(error instanceof ModRepositoryError)) throw error;
-        set("topic", "fail", 'add the "tinkerglass-mod" topic in the repository\'s About settings');
+        set("topic", "fail", t("add the \"tinkerglass-mod\" topic in the repository's About settings"));
       }
     }
   } catch (error) { set("topic", "fail", message(error)); }
@@ -122,10 +123,10 @@ export async function reviewModRelease(
       const assets = [...release.files].filter(([file]) => file.startsWith(root) && !Object.hasOwn(images, file.slice(root.length)));
       if (!assets.length) continue;
       try {
-        if (!provenance?.commit) throw new Error("the attestation names no commit");
+        if (!provenance?.commit) throw new Error(t("the attestation names no commit"));
         const tree = await json(`${API}/repos/${path}/git/trees/${encodeURIComponent(provenance.commit)}?recursive=1`);
         if (!record(tree.body) || !Array.isArray(tree.body.tree) || tree.body.truncated !== false)
-          throw new Error(tree.status === 200 ? "GitHub sent no complete file list" : `GitHub answered HTTP ${tree.status}`);
+          throw new Error(tree.status === 200 ? t("GitHub sent no complete file list") : t("GitHub answered HTTP {status}", { status: tree.status }));
         const blobs = new Set(tree.body.tree.flatMap((entry) => record(entry) && entry.type === "blob" ? [entry.sha] : []));
         for (const [file, data] of assets) {
           const blob = createHash("sha1").update(`blob ${data.length}\0`).update(data).digest("hex");
@@ -137,7 +138,7 @@ export async function reviewModRelease(
     }
     const found = missing.size ? [`not files of the commit, review how they were made: ${[...missing].map(([asset, names]) => `${asset} (${names.join(", ")})`).join(", ")}`] : [];
     set("generated", missing.size || failures.length ? "warn" : "pass",
-      [...found, ...failures].join("; ") || "every asset is a file of the commit");
+      [...found, ...failures].join(t("; ")) || t("every asset is a file of the commit"));
   };
 
   const later = ["assets", "size", "valid", "provenance", "build-workflow", "generated"];
@@ -146,21 +147,21 @@ export async function reviewModRelease(
     const found = await json(`${API}/repos/${path}/releases/tags/${encodeURIComponent(tag)}`);
     const release = found.body;
     if (found.status !== 200) {
-      set("release", "fail", found.status === 404 ? `no published release for tag ${tag}` : `GitHub answered HTTP ${found.status}`);
+      set("release", "fail", found.status === 404 ? t("no published release for tag {tag}", { tag: tag }) : t("GitHub answered HTTP {status}", { status: found.status }));
     } else if (!record(release) || typeof release.url !== "string" || typeof release.tag_name !== "string" ||
         !Number.isSafeInteger(release.id) || !Array.isArray(release.assets) ||
         typeof release.draft !== "boolean" || typeof release.prerelease !== "boolean") {
-      set("release", "fail", "GitHub sent an invalid release response");
+      set("release", "fail", t("GitHub sent an invalid release response"));
     } else {
       const url = new URL(release.url);
       const identity = url.pathname.match(/^\/repos\/([^/]+\/[^/]+)\/releases\/([0-9]+)$/);
       if (url.origin !== API || url.search || url.hash || !identity || identity[2] !== String(release.id))
-        set("release", "fail", "invalid release identity");
-      else if (identity[1].toLowerCase() !== path) set("release", "fail", `the repository moved to ${identity[1]}; review it there`);
-      else if (release.draft || release.prerelease) set("release", "fail", `${tag} is a ${release.draft ? "draft" : "prerelease"}; only stable releases are accepted`);
-      else if (release.tag_name !== tag || !isStableTag(tag)) set("release", "fail", `${tag} is not a stable SemVer tag such as v1.2.3`);
+        set("release", "fail", t("invalid release identity"));
+      else if (identity[1].toLowerCase() !== path) set("release", "fail", t("the repository moved to {path}; review it there", { path: identity[1] }));
+      else if (release.draft || release.prerelease) set("release", "fail", t("{tag} is a {value}; only stable releases are accepted", { tag: tag, value: release.draft ? t("draft") : t("prerelease") }));
+      else if (release.tag_name !== tag || !isStableTag(tag)) set("release", "fail", t("{tag} is not a stable SemVer tag such as v1.2.3", { tag: tag }));
       else {
-        set("release", "pass", `${tag}, release ${release.id}`);
+        set("release", "pass", t("{tag}, release {id}", { tag: tag, id: String(release.id) }));
         const named = release.assets.filter((a) => record(a) && typeof a.name === "string" && isModArchiveName(a.name));
         const seen = new Set<string>();
         const ids = new Set<number>();
@@ -168,9 +169,9 @@ export async function reviewModRelease(
         for (const a of named) {
           const name = String((a as { name: unknown }).name);
           const value = a as Record<string, unknown>;
-          if (value.state !== "uploaded" || !Number.isSafeInteger(value.id)) problems.push(`${name} is not uploaded`);
-          else if (seen.has(name) || ids.has(value.id as number)) problems.push(`${name} is listed twice`);
-          else if (typeof value.size !== "number" || !Number.isSafeInteger(value.size) || value.size < 0) problems.push(`${name} has no valid size`);
+          if (value.state !== "uploaded" || !Number.isSafeInteger(value.id)) problems.push(t("{name} is not uploaded", { name: name }));
+          else if (seen.has(name) || ids.has(value.id as number)) problems.push(t("{name} is listed twice", { name: name }));
+          else if (typeof value.size !== "number" || !Number.isSafeInteger(value.size) || value.size < 0) problems.push(t("{name} has no valid size", { name: name }));
           else {
             seen.add(name);
             ids.add(value.id as number);
@@ -182,24 +183,24 @@ export async function reviewModRelease(
         }
         if (!named.length) {
           const others = release.assets.flatMap((a) => record(a) && typeof a.name === "string" ? [a.name] : []);
-          problems.push(`no tinkerglass-mod.zip or tinkerglass-mod-<variant>.zip among ${others.length ? others.join(", ") : "no assets"}`);
-        } else if (named.length > proxyContract.limits.release_archives) problems.push(`more than ${proxyContract.limits.release_archives} archives`);
-        if (problems.length) { set("assets", "fail", problems.join("; ")); assets = []; }
-        else set("assets", "pass", assets.map((a) => a.name).join(", "));
+          problems.push(t("no tinkerglass-mod.zip or tinkerglass-mod-<variant>.zip among {value}", { value: others.length ? others.join(t(", ")) : "no assets" }));
+        } else if (named.length > proxyContract.limits.release_archives) problems.push(t("more than {count} archives", { count: proxyContract.limits.release_archives }));
+        if (problems.length) { set("assets", "fail", problems.join(t("; "))); assets = []; }
+        else set("assets", "pass", assets.map((a) => a.name).join(t(", ")));
       }
     }
-    if (results.get("release")?.status !== "pass") skip(later, "no valid release");
-  } catch (error) { set("release", "fail", message(error)); skip(later, "no valid release"); }
-  if (results.get("assets")?.status === "fail") skip(later.slice(1), "no valid archives");
+    if (results.get("release")?.status !== "pass") skip(later, t("no valid release"));
+  } catch (error) { set("release", "fail", message(error)); skip(later, t("no valid release")); }
+  if (results.get("assets")?.status === "fail") skip(later.slice(1), t("no valid archives"));
 
   if (assets.length) {
     const largest = Math.max(...assets.map((a) => a.size));
     const over = assets.filter((a) => a.size > MAX_BYTES);
-    if (over.length) set("size", "fail", over.map((a) => `${a.name} is ${mib(a.size)}`).join(", ") + `; the limit is ${mib(MAX_BYTES)}`);
-    else set("size", "pass", `largest ${mib(largest)} of ${mib(MAX_BYTES)}`);
+    if (over.length) set("size", "fail", t("{archives}; the limit is {limit}", { archives: over.map((a) => t("{name} is {size}", { name: a.name, size: mib(a.size) })).join(t(", ")), limit: mib(MAX_BYTES) }));
+    else set("size", "pass", t("largest {largest} of {limit}", { largest: mib(largest), limit: mib(MAX_BYTES) }));
     assets = assets.filter((a) => a.size <= MAX_BYTES);
   }
-  if (results.get("size")?.status === "fail") skip(["valid", "provenance", "build-workflow", "generated"], "an archive is too large to download");
+  if (results.get("size")?.status === "fail") skip(["valid", "provenance", "build-workflow", "generated"], t("an archive is too large to download"));
 
   const archives: Archive[] = [];
   if (assets.length && !results.has("valid")) {
@@ -243,33 +244,33 @@ export async function reviewModRelease(
         let found = false;
         for (const { bundle } of bundles) {
           const { verdict, roles } = await assess(bundle, source, tag, archive.sha256);
-          if (!verdict.verified) reasons.push(verdict.error ?? "not verified");
+          if (!verdict.verified) reasons.push(verdict.error ?? t("not verified"));
           else if (!roles.includes("provenance"))
-            reasons.push(`signed by ${verdict.identity?.repository ?? verdict.identity?.subject ?? "an unknown signer"}, not by ${source.url} at ${tag}`);
+            reasons.push(t("signed by {value}, not by {url} at {tag}", { value: verdict.identity?.repository ?? verdict.identity?.subject ?? "an unknown signer", url: source.url, tag: tag }));
           else if (!found) {
             found = true;
             archive.provenance = {
               commit: verdict.identity?.repositoryDigest, signer: verdict.identity?.signer, runUrl: verdict.identity?.runUrl,
             };
             if (!verdict.identity?.signer?.startsWith(SHARED_WORKFLOW))
-              foreign.push(`${archive.name} (${verdict.identity?.signer ?? "unknown workflow"})`);
+              foreign.push(t("{name} ({value})", { name: archive.name, value: verdict.identity?.signer ?? "unknown workflow" }));
           }
         }
-        if (!found) failures.push(`${archive.name}: ${reasons.join("; ")}`);
+        if (!found) failures.push(`${archive.name}: ${reasons.join(t("; "))}`);
       } catch (error) { failures.push(`${archive.name}: ${message(error)}`); }
     }
     if (failures.length) {
-      set("provenance", "fail", failures.join("; "));
-      skip(["build-workflow", "generated"], "no verified provenance");
+      set("provenance", "fail", failures.join(t("; ")));
+      skip(["build-workflow", "generated"], t("no verified provenance"));
     } else {
-      set("provenance", "pass", `${archives.length === 1 ? "archive" : "every archive"} built by GitHub Actions in ${source.owner}/${source.repo} at ${tag}`);
+      set("provenance", "pass", t("{value} built by GitHub Actions in {owner}/{repo} at {tag}", { value: archives.length === 1 ? "archive" : "every archive", owner: source.owner, repo: source.repo, tag: tag }));
       set("build-workflow", foreign.length ? "warn" : "pass", foreign.length
-        ? `${foreign.join(", ")} not built by the shared ${TRUST_POLICY.org}/tinkerglass mod-release.yml: review the repository's own .github/workflows too`
-        : "built by the shared mod-release.yml");
+        ? t("{archives} not built by the shared {org}/tinkerglass mod-release.yml: review the repository's own .github/workflows too", { archives: foreign.join(t(", ")), org: TRUST_POLICY.org })
+        : t("built by the shared mod-release.yml"));
       await checkGenerated();
     }
   }
-  skip(Object.keys(TITLES), "an earlier check failed");
+  skip(Object.keys(TITLES), t("an earlier check failed"));
 
   review.checks = Object.keys(TITLES).map((id) => results.get(id)!);
   review.archives = archives.map((a) => ({
@@ -289,18 +290,18 @@ const cell = (text: string) => text.replace(/\r?\n/g, " ").replace(/\|/g, "\\|")
 
 export function reviewMarkdown(review: Review): string {
   const lines = [
-    `**${review.ok ? "All checks passed" : "Checks failed"}** for ${review.source}/releases/tag/${review.tag}`, "",
+    t("**{value}** for {source}/releases/tag/{tag}", { value: review.ok ? "All checks passed" : "Checks failed", source: review.source, tag: review.tag }), t(""),
     "| | Check | Result |", "|---|---|---|",
     ...review.checks.map((c) => `| ${ICONS[c.status]} | ${c.title} | ${cell(c.detail)} |`),
   ];
   if (review.archives.length) {
-    lines.push("", "| Archive | Mod | Size | SHA-256 | Built from |", "|---|---|---|---|---|",
+    lines.push(t(""), t("| Archive | Mod | Size | SHA-256 | Built from |"), t("|---|---|---|---|---|"),
       ...review.archives.map((a) => {
         const built = a.commit ? `\`${a.commit}\`${a.runUrl ? ` ([run](${a.runUrl}))` : ""}` : "";
         return `| ${cell(a.name)} | ${a.mod ? `${a.mod} ${a.version}` : "invalid"} | ${mib(a.size)} | \`${a.sha256}\` | ${built} |`;
       }));
   }
-  lines.push("", "These checks run against GitHub only. The marketplace proxy pins a tag's archives on first sight and refuses a different set under the same tag; this review does not ask it.");
+  lines.push(t(""), t("These checks run against GitHub only. The marketplace proxy pins a tag's archives on first sight and refuses a different set under the same tag; this review does not ask it."));
   return lines.join("\n") + "\n";
 }
 
@@ -308,7 +309,7 @@ export function reviewMarkdown(review: Review): string {
 export function requireFreshDirectory(dir: string): void {
   if (!existsSync(dir)) return;
   if (!statSync(dir).isDirectory() || readdirSync(dir).length)
-    throw new Error(`${dir} exists and is not empty; extract into a new or empty directory`);
+    throw new Error(t("{dir} exists and is not empty; extract into a new or empty directory", { dir: dir }));
 }
 
 /** On a case-insensitive filesystem two paths that differ only in case would overwrite each other: refuse them. */
@@ -319,7 +320,7 @@ function requireDistinctCase(releases: { name: string; release: ModRelease }[]):
     for (let i = 1; i <= parts.length; i++) {
       const prefix = parts.slice(0, i).join("/");
       const other = seen.get(prefix.toLowerCase());
-      if (other !== undefined && other !== prefix) throw new Error(`${other} and ${prefix} differ only in case; refusing to extract`);
+      if (other !== undefined && other !== prefix) throw new Error(t("{other} and {prefix} differ only in case; refusing to extract", { other: other, prefix: prefix }));
       seen.set(prefix.toLowerCase(), prefix);
     }
   };
@@ -362,20 +363,20 @@ export function extractReleases(dir: string, releases: { name: string; release: 
 /** `https://github.com/<owner>/<repo>/releases/tag/<tag>` or a repository URL with an explicit tag. */
 export function parseReleaseRef(input: string, tag?: string): { source: ModSource; tag: string } {
   let url: URL;
-  try { url = new URL(input); } catch { throw new Error("invalid URL"); }
+  try { url = new URL(input); } catch { throw new Error(t("invalid URL")); }
   const m = /^\/([^/]+)\/([^/]+)\/releases\/tag\/([^/]+)\/?$/.exec(url.pathname);
   const repository = m ? `https://${url.host}/${m[1]}/${m[2]}` : input;
   const found = m ? decodeURIComponent(m[3]) : tag;
-  if (!found) throw new Error("give a release URL such as https://github.com/<owner>/<repo>/releases/tag/<tag>, or a repository URL with --tag");
-  if (m && tag !== undefined && tag !== found) throw new Error("--tag differs from the release URL");
+  if (!found) throw new Error(t("give a release URL such as https://github.com/<owner>/<repo>/releases/tag/<tag>, or a repository URL with --tag"));
+  if (m && tag !== undefined && tag !== found) throw new Error(t("--tag differs from the release URL"));
   return { source: githubModSource(repository), tag: found };
 }
 
-mod.command("review").description("check a mod release against the marketplace's rules (topic, release, archives, size, contents, build provenance) as GitHub shows it, without asking the proxy; exit 1 if one fails")
-  .argument("<url>", "release URL (…/releases/tag/<tag>), or a repository URL with --tag")
-  .option("--tag <tag>", "release tag (with a repository URL)")
-  .option("--markdown <file>", "write the report here as Markdown")
-  .option("--extract <dir>", "extract the verified archives into this new or empty directory")
+mod.command("review").description(t("check a mod release against the marketplace's rules (topic, release, archives, size, contents, build provenance) as GitHub shows it, without asking the proxy; exit 1 if one fails"))
+  .argument("<url>", t("release URL (…/releases/tag/<tag>), or a repository URL with --tag"))
+  .option("--tag <tag>", t("release tag (with a repository URL)"))
+  .option("--markdown <file>", t("write the report here as Markdown"))
+  .option("--extract <dir>", t("extract the verified archives into this new or empty directory"))
   .action(act<{ tag?: string; markdown?: string; extract?: string }>(async ({ opts, args, out }) => {
   const extract = opts.extract ? resolve(opts.extract) : undefined;
   if (extract) requireFreshDirectory(extract);

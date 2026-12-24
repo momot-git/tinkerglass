@@ -8,6 +8,7 @@
   import FirmwareDialog from "#web/components/FirmwareDialog.svelte";
   import Install from "#web/components/Install.svelte";
   import MarketplaceInstall from "#web/components/MarketplaceInstall.svelte";
+  import { t } from "#web/i18n.svelte.ts";
 
   const blockedPress = (e: PointerEvent) => {
     if (app.busy && e.target instanceof Element && e.target.closest("button:disabled, input:disabled")) app.nudges++;
@@ -20,14 +21,14 @@
   });
 </script>
 
-<svelte:head><title>tinkerglass — install mods</title></svelte:head>
+<svelte:head><title>{t("tinkerglass — install mods")}</title></svelte:head>
 
 <svelte:document onpointerdowncapture={blockedPress} />
 
 <section class="wrap stack page">
   {#if app.writeUnknown}
-    <ErrorNote title="The goggles may still be writing" text={WRITE_UNKNOWN}>
-      <div class="row"><button onclick={() => void app.checkWrite()}><Icon name="refresh" size={16} /> Check status</button></div>
+    <ErrorNote title={t("The goggles may still be writing")} text={t(WRITE_UNKNOWN)}>
+      <div class="row"><button onclick={() => void app.checkWrite()}><Icon name="refresh" size={16} /> {t("Check status")}</button></div>
       {#if app.writeCheckError}<p role="alert" style="color: var(--bad)">{app.writeCheckError}</p>{/if}
     </ErrorNote>
   {/if}

@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 // `tg config`: a mod's settings as the goggles hold them. The schema (types, ranges, live and secret
 // marks) comes from the installed version's settings file, so it needs no checkout of the mod, and a
 // value it does not allow is refused before anything is written.
@@ -56,7 +57,7 @@ export class ConfigRefused extends Error {
   readonly mod: string;
   readonly problems: ConfigProblem[];
   constructor(mod: string, problems: ConfigProblem[]) {
-    super(`settings of ${mod} not changed:\n${problems.map(problemText).join("\n")}`);
+    super(t("settings of {mod} not changed:\n{join}", { mod: mod, join: problems.map(problemText).join("\n") }));
     this.mod = mod;
     this.problems = problems;
   }
@@ -81,7 +82,7 @@ export function networkProblems(values: Record<string, string>): ConfigProblem[]
   }
   // each is valid alone; together networkChanges refuses them
   if (["1", "on", "true"].includes(values.hotspot_5g ?? "") && values.channel_5g === "off")
-    out.push({ key: "channel_5g", value: "off", reason: `conflicts with hotspot_5g=${values.hotspot_5g}` });
+    out.push({ key: "channel_5g", value: "off", reason: t("conflicts with hotspot_5g={hotspot_5g}", { hotspot_5g: values.hotspot_5g }) });
   return out;
 }
 
@@ -96,7 +97,7 @@ export function checkChanges(
   const problems: ConfigProblem[] = [];
   for (const [key, value] of Object.entries(values)) {
     if (!Object.hasOwn(schema, key)) {
-      const reason = known.length ? `is not a setting of ${mod} (settings: ${known.join(", ")})` : `is not a setting: ${mod} has none`;
+      const reason = known.length ? t("is not a setting of {mod} (settings: {join})", { mod: mod, join: known.join(", ") }) : t("is not a setting: {mod} has none", { mod: mod });
       problems.push({ key, reason, allowed: { keys: known } });
       continue;
     }

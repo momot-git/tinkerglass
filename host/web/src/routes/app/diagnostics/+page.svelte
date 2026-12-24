@@ -4,6 +4,7 @@
   import Diagnostics from "#web/components/Diagnostics.svelte";
   import FirmwareDialog from "#web/components/FirmwareDialog.svelte";
   import RiskDialog from "#web/components/RiskDialog.svelte";
+  import { t } from "#web/i18n.svelte.ts";
 
   const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
   const webusb = typeof navigator !== "undefined" && "usb" in navigator && window.isSecureContext;
@@ -15,21 +16,21 @@
     void import("#web/demo.ts").then((m) => m.diagnosticsDemo(new URLSearchParams(location.search).get("demo") ?? "blocked"));
 </script>
 
-<svelte:head><title>tinkerglass — diagnostics</title></svelte:head>
+<svelte:head><title>{t("tinkerglass — diagnostics")}</title></svelte:head>
 
 <section class="wrap stack page">
   {#if !webusb && !connected && !demo}
     <div class="stack unsupported">
       <span class="ico bad"><Icon name="unlink" size={24} /></span>
       {#if ios}
-        <h1>iPhone and iPad can't connect to the goggles</h1>
-        <p class="lead">Apple lets no browser on iOS or iPadOS talk to USB devices (WebUSB).</p>
+        <h1>{t("iPhone and iPad can't connect to the goggles")}</h1>
+        <p class="lead">{t("Apple lets no browser on iOS or iPadOS talk to USB devices (WebUSB).")}</p>
       {:else if typeof window !== "undefined" && !window.isSecureContext}
-        <h1>Open this page over https</h1>
-        <p class="lead">Browsers allow USB access only on secure pages (https, or localhost).</p>
+        <h1>{t("Open this page over https")}</h1>
+        <p class="lead">{t("Browsers allow USB access only on secure pages (https, or localhost).")}</p>
       {:else}
-        <h1>This browser can't talk to USB devices</h1>
-        <p class="lead">Diagnostics needs WebUSB (Chrome, Edge, Brave, or Opera). You can run the same read-only scan from the command line:</p>
+        <h1>{t("This browser can't talk to USB devices")}</h1>
+        <p class="lead">{t("Diagnostics needs WebUSB (Chrome, Edge, Brave, or Opera). You can run the same read-only scan from the command line:")}</p>
       {/if}
       <pre class="cmd">tg adb
 tg diagnostics</pre>

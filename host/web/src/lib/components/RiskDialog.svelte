@@ -2,6 +2,7 @@
   // The risks, accepted once per browser before ADB is first enabled over DUML.
   import { onMount } from "svelte";
   import { app } from "#web/app.svelte.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import { SITE_URL, SOURCE } from "#web/site.ts";
 
   type Item = { mark: string; warn: boolean; label: string; detail: string };
@@ -34,7 +35,7 @@
       <li>
         <button class="item" class:on={open === item} aria-expanded={open === item} aria-controls="risk-detail"
           onclick={() => { open = open === item ? null : item; }}>
-          <span class="i" class:warn={item.warn} aria-hidden={item.warn}>{item.mark}</span><span class="label">{item.label}</span>
+          <span class="i" class:warn={item.warn} aria-hidden={item.warn}>{item.mark}</span><span class="label">{t(item.label)}</span>
         </button>
       </li>
     {/each}
@@ -45,21 +46,21 @@
   oncancel={(e) => { e.preventDefault(); app.answerRisks(false); }}>
     <header>
       <svg class="mark" viewBox="66 132 380 248" aria-hidden="true"><defs><linearGradient id="risk-mark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent-2)"/></linearGradient></defs><circle class="left" cx="190" cy="256" r="104" fill="none" stroke="url(#risk-mark)" stroke-width="40"/><circle class="dot" cx="190" cy="256" r="38" fill="var(--accent)"/><circle class="right" cx="322" cy="256" r="104" fill="none" stroke="url(#risk-mark)" stroke-width="40" opacity="0.45"/></svg>
-      <h2 id="risk-title">Before you continue</h2>
-      <p class="muted">tinkerglass is free, open-source software that modifies your goggles.</p>
+      <h2 id="risk-title">{t("Before you continue")}</h2>
+      <p class="muted">{t("tinkerglass is free, open-source software that modifies your goggles.")}</p>
     </header>
     <div id="risk-body" class="lists">
       {@render list(risks)}
       {@render list(steps)}
     </div>
-    {#if open}<p id="risk-detail" class="detail small" class:warn={open.warn}>{open.detail}</p>{/if}
+    {#if open}<p id="risk-detail" class="detail small" class:warn={open.warn}>{t(open.detail)}</p>{/if}
     {#if SOURCE === "preview"}
-      <p class="note warn small dev"><span>This is a development build. Not a developer? Please use the tested release on <a href={SITE_URL}>tinkerglass.org</a>.</span></p>
+      <p class="note warn small dev"><span>{t("This is a development build. Not a developer? Please use the tested release on")} <a href={SITE_URL}>tinkerglass.org</a>.</span></p>
     {/if}
-    <p class="small muted foot">Continuing enables developer access and a temporary helper until the goggles restart. Nothing is installed yet.</p>
+    <p class="small muted foot">{t("Continuing enables developer access and a temporary helper until the goggles restart. Nothing is installed yet.")}</p>
     <div class="row actions">
-      <button class="primary" onclick={() => app.answerRisks(true)}>I understand, continue</button>
-      <button onclick={() => app.answerRisks(false)}>Cancel</button>
+      <button class="primary" onclick={() => app.answerRisks(true)}>{t("I understand, continue")}</button>
+      <button onclick={() => app.answerRisks(false)}>{t("Cancel")}</button>
     </div>
 </dialog>
 

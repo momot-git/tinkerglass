@@ -6,6 +6,8 @@
   import { device } from "#core/contract.ts";
   import { installedPath, type InstalledMod, type InstalledMods } from "#core/mod/installed.ts";
   import { app } from "#web/app.svelte.ts";
+  import { i18n, t } from "#web/i18n.svelte.ts";
+  import { modName } from "#web/mod-text.ts";
   import { installedPanelAsset, PanelHost, PanelPreferences, type PanelOperations } from "#web/panel-host.ts";
   import { captureDisplay } from "#web/capture.ts";
   import { panelDocument, panelHeight } from "#web/panel-frame.ts";
@@ -32,13 +34,14 @@
   let closing = Promise.resolve();
   let connection = app.g;
   let ram = app.status?.ram;
+  let panelLocale = i18n.locale;
 
   const liveMods: string[] = import.meta.env.DEV ? JSON.parse(import.meta.env.VITE_TG_LIVE_PANELS || "[]") : [];
   const liveMod = $derived(!!mod.local && liveMods.includes(mod.id));
 
   function current() {
     if (!connection || app.g !== connection || app.status?.dir !== snapshot.dir || app.status.ram !== ram)
-      throw new Error("the installed mod or connection changed");
+      throw new Error(t("the installed mod or connection changed"));
     return connection;
   }
 
@@ -86,8 +89,8 @@
       if (destroyed || token !== request) return;
       current();
       const bytes = downloaded.files.get(downloaded.entry);
-      if (!bytes) throw new Error("release has no panel entry");
-      html = panelDocument(new TextDecoder("utf-8", { fatal: true }).decode(bytes), appCss, theme.mode);
+      if (!bytes) throw new Error(t("release has no panel entry"));
+      html = panelDocument(new TextDecoder("utf-8", { fatal: true }).decode(bytes), appCss, theme.mode, i18n.locale);
       release = downloaded;
     } catch (e) {
       if (!destroyed && token === request) {
@@ -194,7 +197,7 @@
   function loaded() {
     if (!release || !frame?.contentWindow) return;
     if (initialized) {
-      error = "Panel navigated away; its device access was closed.";
+      error = t("Panel navigated away; its device access was closed.");
       if (!liveMod) onerror?.(error);
       void close().catch((e) => { error = String(e); });
       return;
@@ -231,6 +234,12 @@
   $effect(() => {
     frame?.contentWindow?.postMessage({ type: PANEL_THEME_MESSAGE, theme: theme.mode }, "*");
   });
+  $effect(() => {
+    const next = i18n.locale;
+    if (next === panelLocale) return;
+    panelLocale = next;
+    if (html !== null) void open();
+  });
   const panelChanged = (event: { id: string }) => {
     if (liveMod && event.id === mod.id) void open();
   };
@@ -255,19 +264,19 @@
 
 <div class="stack tight">
   {#if loading || (html !== null && !measured)}
-    <p class="small muted" role="status">Loading panel…</p>
+    <p class="small muted" role="status">{t("Loading panel…")}</p>
   {/if}
   {#if !loading && html !== null}
-    <iframe bind:this={frame} class:pending={!measured} title="{mod.id} panel" sandbox="allow-scripts"
+    <iframe bind:this={frame} class:pending={!measured} title={t("{id} panel", { id: mod.id })} sandbox="allow-scripts"
       srcdoc={html} onload={loaded} style:height="{height}px"></iframe>
   {/if}
   {#if restartConfirm}
     <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="panel-restart-title">
-      <strong id="panel-restart-title">Restart the goggles' UI?</strong>
-      <span class="small muted">Restart to apply {release?.manifest.name ?? mod.id}'s saved data.</span>
+      <strong id="panel-restart-title">{t("Restart the goggles' UI?")}</strong>
+      <span class="small muted">{t("Restart to apply {name}'s saved data.", { name: release ? modName(release.manifest) : mod.id })}</span>
       <div class="row">
-        <button bind:this={cancelRestartButton} onclick={() => restartDecision?.(false)}>Cancel</button>
-        <button class="primary" onclick={() => restartDecision?.(true)}>Restart UI</button>
+        <button bind:this={cancelRestartButton} onclick={() => restartDecision?.(false)}>{t("Cancel")}</button>
+        <button class="primary" onclick={() => restartDecision?.(true)}>{t("Restart UI")}</button>
       </div>
     </div>
   {/if}

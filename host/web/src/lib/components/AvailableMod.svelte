@@ -6,6 +6,8 @@
   import { isTrusted, type ModTrust } from "#core/mod/trust.ts";
   import type { VersionOption } from "#web/mod-catalog.ts";
   import Icon from "./Icon.svelte";
+  import { t } from "#web/i18n.svelte.ts";
+  import { modName, modSummary } from "#web/mod-text.ts";
   import { modIcon } from "#web/mod-icons.ts";
   import ModFacts from "./ModFacts.svelte";
   import VersionSelect from "./VersionSelect.svelte";
@@ -45,7 +47,7 @@
   } = $props();
 
   const icon = $derived(modIcon(id));
-  const name = $derived(manifest?.name ?? id);
+  const name = $derived(manifest ? modName(manifest) : id);
 </script>
 
 <article class="available" class:selected class:update={!!update}>
@@ -53,52 +55,52 @@
     <span class="mod-icon"><Icon name={icon} size={22} /></span>
     <div class="heading">
       <h3>{#if detailHref}<a href={detailHref} target={onselect ? "_blank" : undefined}
-        rel={onselect ? "noopener" : undefined} aria-label={onselect ? `${name} details (opens in a new tab)` : undefined}>{name}</a>{:else}{name}{/if}</h3>
-      {#if origin}<p class="origin" class:untrusted={!!trust && !isTrusted(trust)}>from {#if source}<a href={source.url} title={source.url}
+        rel={onselect ? "noopener" : undefined} aria-label={onselect ? t("{name} details (opens in a new tab)", { name }) : undefined}>{name}</a>{:else}{name}{/if}</h3>
+      {#if origin}<p class="origin" class:untrusted={!!trust && !isTrusted(trust)}>{t("from")} {#if source}<a href={source.url} title={source.url}
         target={onselect ? "_blank" : undefined} rel={onselect ? "noopener" : undefined}>{origin}</a>{:else}<strong>{origin}</strong>{/if}</p>{/if}
-      {#if manifest?.authors?.length}<p class="byline">by <AuthorLinks authors={manifest.authors} /></p>{/if}
+      {#if manifest?.authors?.length}<p class="byline">{t("by")} <AuthorLinks authors={manifest.authors} /></p>{/if}
     </div>
     {#if onselect}
       <label class="select">
         <input type="checkbox" checked={selected} onchange={(event) => { const box = event.currentTarget; onselect(); void tick().then(() => { box.checked = selected; }); }} disabled={disabled || (yanked !== undefined && !selected)}
-          aria-label={`Select ${local ? "local" : "remote"} ${name}${manifest ? "" : ` (${id})`}`} />
+          aria-label={manifest ? t("Select {kind} {name}", { kind: local ? t("local") : t("remote"), name }) : t("Select {kind} {name} ({id})", { kind: local ? t("local") : t("remote"), name, id })} />
       </label>
     {/if}
   </div>
 
   {#if manifest}
-    <p class="summary">{manifest.summary}</p>
+    <p class="summary">{modSummary(manifest)}</p>
     <div class="meta">
-    {#if repositories.length > 1}<VersionSelect label="Repository" name="repository" options={repositories} value={repository} onchange={onrepository} {disabled} />{/if}
+    {#if repositories.length > 1}<VersionSelect label={t("Repository")} name="repository" options={repositories} value={repository} onchange={onrepository} {disabled} />{/if}
     <VersionSelect options={versions} value={versionValue} onchange={onversion} {disabled}>
-      {#snippet note()}{#if update}<span class="badge">{update.chosen ? `updating to ${update.version}` : `${update.version} available`}</span>{/if}{/snippet}
+      {#snippet note()}{#if update}<span class="badge">{update.chosen ? t("updating to {version}", { version: update.version }) : t("{version} available", { version: update.version })}</span>{/if}{/snippet}
     </VersionSelect>
     <ModFacts {manifest} {source} {tag} {stars} {downloads} {attestations} {trust} />
     </div>
   {:else}
-    <p class="small muted">Mod details unavailable in the current bundle.</p>
+    <p class="small muted">{t("Mod details unavailable in the current bundle.")}</p>
     {#if version}<div class="facts"><span class="fact">v{version}</span></div>{/if}
   {/if}
 
   {#if migration}
     <p class="migration" class:warn={migration !== "migrate"} role="status">
       <Icon name={migration === "migrate" ? "refresh" : "alert"} size={14} />
-      {migration === "migrate" ? "Will be migrated to this marketplace release"
-        : migration === "remove" ? "Will be removed"
-        : migration === "local-untrusted" ? "Installed locally — select a marketplace release to replace it, or uncheck to remove it"
-        : migration === "incompatible" ? "Built for another tinkerglass version and not in the marketplace: it will be removed"
-        : "Not in the marketplace: unselect it to remove it"}
+      {migration === "migrate" ? t("Will be migrated to this marketplace release")
+        : migration === "remove" ? t("Will be removed")
+        : migration === "local-untrusted" ? t("Installed locally — select a marketplace release to replace it, or uncheck to remove it")
+        : migration === "incompatible" ? t("Built for another tinkerglass version and not in the marketplace: it will be removed")
+        : t("Not in the marketplace: unselect it to remove it")}
     </p>
   {/if}
 
   {#if replaces}
     <p class="migration warn" role="note">
       <Icon name="alert" size={14} />
-      Same mod ID as the installed one from {replaces}: installing this replaces it
+      {t("Same mod ID as the installed one from {owner}: installing this replaces it", { owner: replaces })}
     </p>
   {/if}
 
-  {#if yanked !== undefined}<p class="yanked" role="alert">Yanked{yanked ? `: ${yanked}` : ""}</p>{/if}
+  {#if yanked !== undefined}<p class="yanked" role="alert">{yanked ? t("Yanked: {reason}", { reason: yanked }) : t("Yanked")}</p>{/if}
 
   {@render children?.()}
 </article>

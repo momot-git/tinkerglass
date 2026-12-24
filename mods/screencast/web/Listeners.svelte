@@ -1,6 +1,8 @@
 <script lang="ts">
   // The network listener settings, each saved once it passes portError: the bridge uses the default for anything else.
   import { app } from "#web/app.svelte.ts";
+  import { configHelp, configLabel } from "#web/mod-text.ts";
+  import { i18n, t } from "#web/i18n.svelte.ts";
   import manifest from "../mod.json" with { type: "json" };
   import { portError } from "./settings.ts";
 
@@ -43,11 +45,11 @@
 
 <div class="stack tight listeners">
   {#each [["port", c.port], ["discovery_port", c.discovery_port]] as const as [k, f] (k)}
-    {@const error = typed[k] !== undefined ? portError(typed[k]!) : null}
-    <label class="small">{f.label}
+    {@const error = (() => { void i18n.locale; return typed[k] !== undefined ? portError(typed[k]!) : null; })()}
+    <label class="small">{configLabel(f)}
       <input id="screencast-{k}" type="text" inputmode="numeric" value={value(k)} disabled={locked} aria-invalid={!!error}
         oninput={(e) => { typed[k] = e.currentTarget.value; }} onchange={(e) => left(k, e.currentTarget.value)} />
-      {#if error}<span class="err">Not saved: {error}.</span>{:else}<span class="muted">{f.help}</span>{/if}
+      {#if error}<span class="err">{t("Not saved: {reason}.", { reason: error })}</span>{:else}<span class="muted">{configHelp(f)}</span>{/if}
     </label>
   {/each}
   <label class="small check"><input type="checkbox" checked={discovery} disabled={locked}
@@ -55,8 +57,8 @@
       const box = e.currentTarget;
       // a refused write leaves `stored` as it was, and Svelte does not reassign an unchanged `checked`
       void save("discovery", box.checked ? "1" : "0").then(() => { box.checked = discovery; });
-    }} /> {c.discovery.label}</label>
-  <span class="small muted">{c.discovery.help}</span>
+    }} /> {configLabel(c.discovery)}</label>
+  <span class="small muted">{configHelp(c.discovery)}</span>
 </div>
 
 <style>

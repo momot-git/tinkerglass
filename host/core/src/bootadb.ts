@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // Provisioning of /data/dji/tg-adb.sh on a fresh Goggles N3 (fw 01.00.0900) over the
 // dji_blackbox service channel, before the one allowed ADB command runs it. The channel
 // executes each command twice (DUML retransmit) and only reports system()'s exit code, so
@@ -47,7 +48,7 @@ export function bootAdbCommitCommand(file: string = BOOT_ADB_FILE, tmp: string =
 /** A command's raw status byte (0x00 = exit 0, 0xe8 = non-zero), null without an answer. */
 export type ServiceQuery = (cmd: string) => Promise<number | null>;
 
-const statusText = (st: number | null) => st === null ? "no reply" : `status 0x${st.toString(16)}`;
+const statusText = (st: number | null) => st === null ? t("no reply") : t("status 0x{toString}", { toString: st.toString(16) });
 
 /** Make sure /data/dji/tg-adb.sh exists before the allowed ADB command runs it; returns
  *  whether it had to be written. Only an explicit "no such file" starts the writing. */
@@ -57,14 +58,14 @@ export async function provisionBootAdb(
   const found = await query(`test -f ${BOOT_ADB_FILE}`);
   if (found === 0x00) return { provisioned: false };
   if (found !== 0xe8)
-    throw new Error(`could not check for ${BOOT_ADB_FILE} on the goggles (${statusText(found)}); wait a few seconds and try again`);
+    throw new Error(t("could not check for {BOOT_ADB_FILE} on the goggles ({value}); wait a few seconds and try again", { BOOT_ADB_FILE: BOOT_ADB_FILE, value: statusText(found) }));
   log(`no ${BOOT_ADB_FILE} yet: writing it over dji_services…`);
   for (const c of bootAdbProvisionCommands()) await run(c);
   const done = await query(bootAdbCommitCommand());
   if (done !== 0x00) {
     // an incomplete or foreign temporary file would fail every later attempt too
     if (done === 0xe8) await run(`rm -f ${BOOT_ADB_TMP}`).catch(() => undefined);
-    throw new Error(`could not write ${BOOT_ADB_FILE} on the goggles (${statusText(done)})`);
+    throw new Error(t("could not write {BOOT_ADB_FILE} on the goggles ({value})", { BOOT_ADB_FILE: BOOT_ADB_FILE, value: statusText(done) }));
   }
   log(`${BOOT_ADB_FILE} written`);
   return { provisioned: true };

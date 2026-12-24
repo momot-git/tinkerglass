@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // tgd in the session's domain on the flat layout (Goggles N3). The host's server runs in the ADB
 // shell's domain, which can't enter that one while SELinux is enforcing: a start and everything that
 // writes /cache goes to the tgd in /vendor through dji_services' command channel.
@@ -27,7 +28,7 @@ export async function domainTgd(dev: Device, cfg: FlatInstallConfig, run: Servic
     }
     await sleep(250);
   }
-  throw new Error(`tgd ${args.split(" ")[0]}: no answer from dji_services`);
+  throw new Error(t("tgd {value}: no answer from dji_services", { value: args.split(" ")[0] }));
 }
 
 /** Test builds of 2026-12 started the mods with a shell launcher that had its state here. Ends its
@@ -36,7 +37,7 @@ export async function domainTgd(dev: Device, cfg: FlatInstallConfig, run: Servic
 const OLD_LAUNCHER = "/data/local/tmp/tg";
 export async function endOldLauncher(dev: Device, log: (s: string) => void): Promise<boolean> {
   if ((await dev.sh(`test -d ${OLD_LAUNCHER}`)).code !== 0) return false;
-  log("ending the launcher of an older test build…");
+  log(t("ending the launcher of an older test build…"));
   const armed = (await dev.sh(`test -e ${OLD_LAUNCHER}/BOOT`)).code === 0;
   await dev.sh(`cd ${OLD_LAUNCHER} && [ -e launch.lock ] && touch stop && n=0 && while [ -e launch.lock ] && [ $n -lt 45 ]; do sleep 1; n=$((n+1)); done`);
   await shOk(dev, `rm -rf ${OLD_LAUNCHER}`);

@@ -6,14 +6,15 @@
   import { resolve } from "$app/paths";
   import { app } from "#web/app.svelte.ts";
   import { bootStartNote, bootStartPause, failedStarts, lastBoot } from "#core/bootstart.ts";
+  import { i18n, t } from "#web/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
 
-  const note = $derived(bootStartNote());
+  const note = $derived.by(() => { void i18n.locale; return bootStartNote(); });
   const s = $derived(app.status);
   const bs = $derived(app.bootState);
-  const pause = $derived(bootStartPause(s));
+  const pause = $derived.by(() => { void i18n.locale; return bootStartPause(s); });
   const failed = $derived(failedStarts(s));
-  const lb = $derived(lastBoot(s));
+  const lb = $derived.by(() => { void i18n.locale; return lastBoot(s); });
   const ram = $derived(!!s?.ram);
   const fmt = (d: Date) => d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   let more = $state(false);
@@ -27,11 +28,11 @@
     <div class="title">
       <span class="ico"><Icon name="power" size={22} /></span>
       <div class="stack tight">
-        <h3>Temporary install</h3>
-        <span class="small muted">It runs until the goggles restart. Install it to keep it; then it can also start at power-on.</span>
+        <h3>{t("Temporary install")}</h3>
+        <span class="small muted">{t("It runs until the goggles restart. Install it to keep it; then it can also start at power-on.")}</span>
       </div>
     </div>
-    <button class="primary" onclick={keep} disabled={!!app.busy}><Icon name="download" size={18} /> Install to keep it</button>
+    <button class="primary" onclick={keep} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Install to keep it")}</button>
   </div>
 </div>
 {:else}
@@ -40,18 +41,18 @@
     <div class="title">
       <span class="ico"><Icon name="power" size={22} /></span>
       <div class="stack tight">
-        <h3>Start at power-on</h3>
+        <h3>{t("Start at power-on")}</h3>
         <span class="small muted">
-          {#if bs === "unavailable"}Not possible on firmware {app.fw?.version ?? "unknown"}: start the mods from this app after each power-on.
-          {:else if bs === "on"}On: {note.what.replace(/^The mods/, "the mods")}
-          {:else if bs === "paused"}Turned itself off. It stays off until you turn it on again.
-          {:else}Off: after a power-off the goggles start as usual, without mods, until you start them here.{/if}
+          {#if bs === "unavailable"}{t("Not possible on firmware {version}: start the mods from this app after each power-on.", { version: app.fw?.version ?? t("unknown") })}
+          {:else if bs === "on"}{t("On: {what}", { what: t(note.what.replace(/^The mods/, "the mods")) })}
+          {:else if bs === "paused"}{t("Turned itself off. It stays off until you turn it on again.")}
+          {:else}{t("Off: after a power-off the goggles start as usual, without mods, until you start them here.")}{/if}
         </span>
       </div>
     </div>
     {#if bs !== "unavailable"}
       <label class="switch">
-        <span class="sr">Start automatically at power-on</span>
+        <span class="sr">{t("Start automatically at power-on")}</span>
         <input type="checkbox" role="switch" id="boot-start" checked={bs === "on"} disabled={!!app.busy && !(app.finalCheck && bs === "on")}
           onchange={(e) => app.bootStart(e.currentTarget.checked)} />
       </label>
@@ -61,9 +62,9 @@
   {#if bs === "paused"}
     <div class="note warn">
       <Icon name="alert" />
-      <strong>It turned itself off: {pause}.</strong>
-      <span>Turn it on again when you have checked that the mods run fine.</span>
-      <div><button class="primary" onclick={() => app.bootStart(true)} disabled={!!app.busy}>Turn on again</button></div>
+      <strong>{t("It turned itself off: {reason}.", { reason: pause ? t(pause) : "" })}</strong>
+      <span>{t("Turn it on again when you have checked that the mods run fine.")}</span>
+      <div><button class="primary" onclick={() => app.bootStart(true)} disabled={!!app.busy}>{t("Turn on again")}</button></div>
     </div>
   {/if}
 
@@ -71,26 +72,26 @@
     {#if lb || (s?.armed && failed > 0)}
       <div class="facts">
         {#if lb}
-          <div><span class="k">Last boot</span><span class="v"><span class="pill {lb.tone}">{lb.text}</span>{#if lb.at}<span class="small muted">{fmt(lb.at)}</span>{/if}</span></div>
+          <div><span class="k">{t("Last boot")}</span><span class="v"><span class="pill {lb.tone}">{t(lb.text)}</span>{#if lb.at}<span class="small muted">{fmt(lb.at)}</span>{/if}</span></div>
         {/if}
         {#if s?.armed && failed > 0}
-          <div><span class="k">Failed starts</span><span class="v"><strong>{failed}</strong><span class="small muted">of {s.attempts_max} before it pauses</span></span></div>
+          <div><span class="k">{t("Failed starts")}</span><span class="v"><strong>{failed}</strong><span class="small muted">{t("of {max} before it pauses", { max: s.attempts_max })}</span></span></div>
         {/if}
       </div>
     {/if}
 
     <button class="link small" onclick={() => (more = !more)} aria-expanded={more}>
-      {more ? "Hide the details" : "When does it turn itself off?"}
+      {more ? t("Hide the details") : t("When does it turn itself off?")}
     </button>
     {#if more}
       <div class="rules">
         <div>
-          <h4>{note.oneBoot.title}</h4>
-          <ul>{#each note.oneBoot.items as it (it)}<li>{it}</li>{/each}</ul>
+          <h4>{t(note.oneBoot.title)}</h4>
+          <ul>{#each note.oneBoot.items as it (it)}<li>{t(it)}</li>{/each}</ul>
         </div>
         <div>
-          <h4>{note.untilOn.title}</h4>
-          <ul>{#each note.untilOn.items as it (it)}<li>{it}</li>{/each}</ul>
+          <h4>{t(note.untilOn.title)}</h4>
+          <ul>{#each note.untilOn.items as it (it)}<li>{t(it)}</li>{/each}</ul>
         </div>
       </div>
     {/if}

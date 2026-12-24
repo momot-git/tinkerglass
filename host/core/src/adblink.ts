@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // The control protocol over ADB: the host runs its own bundle's core.link on the goggles
 // (`tinkerglass_link --socket <name>`, in the temp folder) and speaks the same frames on its
 // abstract socket (adb forward, or WebADB's own socket) as on the USB mode's control interfaces.
@@ -17,7 +18,7 @@ export function serverOf(bundle: Bundle): Server {
   const path = device.files.link;
   const entry = [...bundle.meta.runtime.files, ...bundle.meta.mods.flatMap((m) => m.files)].find((f) => f.path === path);
   const data = bundle.files.get(path);
-  if (!entry || !data) throw new Error(`the bundle ${bundle.meta.version} has no ${path}`);
+  if (!entry || !data) throw new Error(t("the bundle {version} has no {path}", { version: bundle.meta.version, path: path }));
   return { data, sha256: entry.sha256 };
 }
 
@@ -31,7 +32,7 @@ const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b
  *  earlier boot when it starts (tgc_tmp_dir), keeping itself, and removes other builds' copies:
  *  so nothing else of ours is written there before it runs. */
 export async function connectAdb(dev: Device, server: Server, role: Role, client: string): Promise<ControlLink> {
-  if (!dev.connectServer) throw new Error(`${dev.label}: cannot reach a server on the goggles`);
+  if (!dev.connectServer) throw new Error(t("{label}: cannot reach a server on the goggles", { label: dev.label }));
   const bin = serverPath(server.sha256);
   // checked, not just found: a damaged copy (a full disk, someone's test) would fail every read
   // until the next boot empties the folder
@@ -55,7 +56,7 @@ export async function connectAdb(dev: Device, server: Server, role: Role, client
     await link.hello(role, client, 10_000);
   } catch (e) {
     await pipe.close().catch(() => {});
-    throw new Error(`the goggles' server over ADB: ${e instanceof Error ? e.message : e}`);
+    throw new Error(t("the goggles' server over ADB: {value}", { value: e instanceof Error ? e.message : String(e) }));
   }
   return link;
 }

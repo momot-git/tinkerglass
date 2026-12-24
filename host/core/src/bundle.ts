@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // Bundle: one zip with bundle.json and files/<install path>. The official
 // release, PR builds and local builds all use it. Works in Node and browsers.
 import { device, KNOWN_PLATFORMS, platformName } from "./contract.ts";
@@ -58,31 +59,31 @@ export function writeBundle(meta: BundleMeta, files: Map<string, Uint8Array>): U
  *  with the right size and sha256, nothing outside the lists. */
 export async function readBundle(zip: Uint8Array, source: Source): Promise<Bundle> {
   let raw: Record<string, Uint8Array>;
-  try { raw = unzipSync(zip); } catch { throw new Error("not a valid zip file"); }
+  try { raw = unzipSync(zip); } catch { throw new Error(t("not a valid zip file")); }
   const metaBytes = raw["bundle.json"];
-  if (!metaBytes) throw new Error("bundle.json missing — not a tinkerglass bundle");
+  if (!metaBytes) throw new Error(t("bundle.json missing — not a tinkerglass bundle"));
   const meta = JSON.parse(strFromU8(metaBytes)) as BundleMeta;
-  if (meta.schema !== BUNDLE_SCHEMA || meta.name !== "tinkerglass") throw new Error("unsupported bundle format: use the installer and bundle from the same release");
-  if (meta.platform !== undefined && !KNOWN_PLATFORMS.includes(meta.platform)) throw new Error("this bundle is for goggles this tinkerglass does not know");
-  if (typeof meta.sdk !== "string" || valid(meta.sdk) !== meta.sdk) throw new Error("invalid mod SDK version");
+  if (meta.schema !== BUNDLE_SCHEMA || meta.name !== "tinkerglass") throw new Error(t("unsupported bundle format: use the installer and bundle from the same release"));
+  if (meta.platform !== undefined && !KNOWN_PLATFORMS.includes(meta.platform)) throw new Error(t("this bundle is for goggles this tinkerglass does not know"));
+  if (typeof meta.sdk !== "string" || valid(meta.sdk) !== meta.sdk) throw new Error(t("invalid mod SDK version"));
   for (const m of meta.mods) validateManifest(m.manifest, `bundle mod ${m.manifest?.id}`);
 
   const files = new Map<string, Uint8Array>();
   const all = [...meta.runtime.files, ...meta.mods.flatMap((m) => m.files)];
   const seen = new Set<string>();
   for (const f of all) {
-    if (f.mode !== "0644" && f.mode !== "0755") throw new Error(`invalid file mode for ${f.path}`);
-    if (seen.has(f.path)) throw new Error(`duplicate file ${f.path}`);
+    if (f.mode !== "0644" && f.mode !== "0755") throw new Error(t("invalid file mode for {path}", { path: f.path }));
+    if (seen.has(f.path)) throw new Error(t("duplicate file {path}", { path: f.path }));
     seen.add(f.path);
     if (!/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/.test(f.path) || f.path.split("/").some((s) => s === "." || s === ".."))
-      throw new Error(`bad path ${f.path}`);
+      throw new Error(t("bad path {path}", { path: f.path }));
     const data = raw[`files/${f.path}`];
-    if (!data) throw new Error(`bundle lacks ${f.path}`);
-    if (data.length !== f.size || (await sha256Hex(data)) !== f.sha256) throw new Error(`hash mismatch for ${f.path}`);
+    if (!data) throw new Error(t("bundle lacks {path}", { path: f.path }));
+    if (data.length !== f.size || (await sha256Hex(data)) !== f.sha256) throw new Error(t("hash mismatch for {path}", { path: f.path }));
     files.set(f.path, data);
   }
   for (const name of Object.keys(raw))
-    if (name.startsWith("files/") && !name.endsWith("/") && !seen.has(name.slice(6))) throw new Error(`unlisted file ${name}`);
+    if (name.startsWith("files/") && !name.endsWith("/") && !seen.has(name.slice(6))) throw new Error(t("unlisted file {name}", { name: name }));
   return { meta, files, source };
 }
 
@@ -95,5 +96,5 @@ export const bundleFileName = (platform: string, version?: string): string =>
  *  A bundle from before bundles named their platform passes; its files decide then. */
 export function requireBundleFor(bundle: Bundle, platform: string): void {
   if (bundle.meta.platform && bundle.meta.platform !== platform)
-    throw new Error(`this tinkerglass build is for ${platformName(bundle.meta.platform)}, the goggles are ${platformName(platform)}`);
+    throw new Error(t("this tinkerglass build is for {value}, the goggles are {value2}", { value: platformName(bundle.meta.platform), value2: platformName(platform) }));
 }

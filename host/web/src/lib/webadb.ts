@@ -10,12 +10,13 @@ import { parseRc, sleep, wrapRc, type Device, type ShellResult } from "#core/dev
 import { usbStateBusy, type Pipe } from "#core/link.ts";
 import { connected } from "#core/selinux.ts";
 import { NoDeviceChosenError } from "#core/usb.ts";
+import { t } from "#web/i18n.ts";
 
 const filters = [{ vendorId: contract.usb.vid }];
 
 function manager() {
   const m = AdbDaemonWebUsbDeviceManager.BROWSER;
-  if (!m) throw new Error("WebUSB is not available in this browser (use Chrome or Edge)");
+  if (!m) throw new Error(t("WebUSB is not available in this browser (use Chrome or Edge)"));
   return m;
 }
 
@@ -57,10 +58,10 @@ async function claim(d: AdbDaemonWebUsbDevice): Promise<AdbDaemonWebUsbConnectio
         continue;
       }
       if (e instanceof AdbDaemonWebUsbDevice.DeviceBusyError)
-        throw new NeedsUser("The goggles' ADB is in use by another program; close it, then Connect again:\n" +
+        throw new NeedsUser(t("The goggles' ADB is in use by another program; close it, then Connect again:\n" +
           "- DJI Assistant 2 (on a PC) or DJI Fly (on an Android phone)\n" +
           "- An adb server: run `adb kill-server` (Android Studio and scrcpy start one)\n" +
-          "- Another tab or window with tinkerglass");
+          "- Another tab or window with tinkerglass"));
       throw e;
     }
   }
@@ -100,7 +101,7 @@ async function open(d: AdbDaemonWebUsbDevice): Promise<Adb> {
   } catch (e) {
     if (!(e instanceof HandshakeTimeout)) throw e;
     await d.raw.close().catch(() => {});
-    throw new NeedsUser("The goggles' ADB did not answer; unplug the goggles, plug them in again, then Connect");
+    throw new NeedsUser(t("The goggles' ADB did not answer; unplug the goggles, plug them in again, then Connect"));
   }
 }
 
@@ -127,11 +128,11 @@ export class WebAdbDevice implements Device {
       d = await manager().requestDevice({ filters });
       if (!d) throw new NoDeviceChosenError();
     }
-    if (!d) throw new Error(expected ? "the connected goggles are not in ADB mode" : "no goggles in ADB mode");
+    if (!d) throw new Error(expected ? t("the connected goggles are not in ADB mode") : t("no goggles in ADB mode"));
     let known = expected ?? d.raw;   // the same goggles in every try, also when others are granted
     for (let left = CONNECT_TRIES - 1; ; left--) {
       try {
-        if (!d) throw new Error("the goggles left USB while connecting");
+        if (!d) throw new Error(t("the goggles left USB while connecting"));
         const dev = new WebAdbDevice(await open(d), d.serial, d.raw, platformHint);
         try { await connected(dev, platformHint); } catch (e) { await dev.close(); throw e; }
         return dev;
@@ -152,19 +153,20 @@ export class WebAdbDevice implements Device {
   /** The server in a shell without a terminal (kept open: closing it ends the server); the frames
    *  on its abstract socket, which ya-webadb opens directly (no forward needed). */
   async connectServer(cmd: string, ready: string, socket: string, timeoutMs: number): Promise<Pipe> {
-    const what = "the goggles' server";
+    const what = t("the goggles' server");
     const p = await this.adb.subprocess.noneProtocol.spawn(cmd);
     const output = p.output.getReader();
     let said = "", gone: Error | null = null;
-    void p.exited.then(() => { gone = new Error(`${what} ended${said.trim() ? `: ${said.trim().slice(-400)}` : ""}`); }, () => {});
+    const detail = () => said.trim() ? `: ${said.trim().slice(-400)}` : "";
+    void p.exited.then(() => { gone = new Error(t("{what} ended{detail}", { what, detail: detail() })); }, () => {});
     try {
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`${what} was not ready within ${timeoutMs / 1000} s${said.trim() ? `: ${said.trim().slice(-400)}` : ""}`)), timeoutMs); });
+      const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(t("{what} was not ready within {seconds} s{detail}", { what, seconds: timeoutMs / 1000, detail: detail() }))), timeoutMs); });
       const lines = (async () => {
         const dec = new TextDecoder();
         for (;;) {
           const r = await output.read();
-          if (r.done) throw new Error(`${what} ended before it was ready${said.trim() ? `: ${said.trim().slice(-400)}` : ""}`);
+          if (r.done) throw new Error(t("{what} ended before it was ready{detail}", { what, detail: detail() }));
           said = (said + dec.decode(r.value, { stream: true })).slice(-2000);
           if (said.split(/\r?\n/).includes(ready)) return;
         }
@@ -181,15 +183,15 @@ export class WebAdbDevice implements Device {
       sock = await this.adb.createSocket(`localabstract:${socket}`);
     } catch (e) {
       await p.kill();
-      throw new Error(`${what}: cannot open its socket: ${e instanceof Error ? e.message : e}`);
+      throw new Error(t("{what}: cannot open its socket: {error}", { what, error: e instanceof Error ? e.message : String(e) }));
     }
     const reader = sock.readable.getReader(), writer = sock.writable.getWriter();
     return {
       send: async (d) => { if (gone) throw gone; await writer.write(d); },
       async recv() {
         // the server's socket closes when it ends, also when its shell went first (stdin closed)
-        const r = await reader.read().catch((e: unknown) => { throw new Error(`${what}: ${e instanceof Error ? e.message : String(e)}`); });
-        if (r.done) throw gone ?? new Error(`${what} closed the connection`);
+        const r = await reader.read().catch((e: unknown) => { throw new Error(t("{what}: {error}", { what, error: e instanceof Error ? e.message : String(e) })); });
+        if (r.done) throw gone ?? new Error(t("{what} closed the connection", { what }));
         return r.value;
       },
       async close() {
@@ -221,7 +223,7 @@ export class WebAdbDevice implements Device {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.length;
-        if (size > max) throw new Error("file exceeds size limit");
+        if (size > max) throw new Error(t("file exceeds size limit"));
         parts.push(value);
       }
       const out = new Uint8Array(size);
@@ -260,7 +262,7 @@ export class WebAdbDevice implements Device {
     // a new connection is not set up until connected() finished
     this.firmware = undefined;
     try { await this.adb.close(); } catch { /* already gone */ }
-    let last: unknown = new Error("the goggles did not come back over USB");
+    let last: unknown = new Error(t("the goggles did not come back over USB"));
     for (let i = 0; i < 10; i++) {
       const d = await grantedAdbDevice(this.usb);
       if (d) {

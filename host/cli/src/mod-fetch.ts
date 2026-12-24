@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { modSource } from "../../core/src/mod/source.ts";
@@ -9,10 +10,10 @@ import { modReader, modSelection, modSourceOptions, modVariantOptions, type ModS
 import { proxyDirOptions, proxyOptions, type ProxyOpts } from "./proxy-options.ts";
 import { act, INSTALLED, mod, ROOT } from "./registry.ts";
 
-const list = mod.command("list").description("list trusted marketplace mods: built in the tinkerglass-org organization or trusted by maintainers")
-  .option("--all", "include every known release, not only the newest of each mod")
-  .addOption(new Option("--sort <by>", "order by popularity").choices(["downloads", "stars"]))
-  .addOption(new Option("--trust <role>", "only mods with a verified attestation of this role").choices(["provenance", "org", "maintainer"]));
+const list = mod.command("list").description(t("list trusted marketplace mods: built in the tinkerglass-org organization or trusted by maintainers"))
+  .option("--all", t("include every known release, not only the newest of each mod"))
+  .addOption(new Option("--sort <by>", t("order by popularity")).choices(["downloads", "stars"]))
+  .addOption(new Option("--trust <role>", t("only mods with a verified attestation of this role")).choices(["provenance", "org", "maintainer"]));
 modSourceOptions(list);
 proxyDirOptions(list, { conflicts: ["modProxy"] });
 list.action(act<ModSourceOpts & ProxyOpts & { all?: boolean; sort?: "downloads" | "stars"; trust?: TrustFilter }>(async ({ opts, out }) => {
@@ -31,13 +32,13 @@ list.action(act<ModSourceOpts & ProxyOpts & { all?: boolean; sort?: "downloads" 
       a.name.localeCompare(b.name) || a.source.url.localeCompare(b.source.url));
     const lines = mods.map((mod) =>
       `${mod.id} ${mod.version} ${mod.source.url} ${mod.tag} sha256:${mod.sha256} downloads=${mod.downloads} stars=${mod.stars ?? "unknown"} trust=${(["org", "maintainer", "provenance"] as const).filter((role) => mod.trust[role]).join(",") || "none"}${mod.yanked !== undefined ? ` (yanked${mod.yanked ? `: ${mod.yanked}` : ""})` : ""}`);
-    out(lines.join("\n") || "no mods available", { ok: true, mods });
+    out(lines.join(t("\n")) || t("no mods available"), { ok: true, mods });
   } finally { await proxy?.close(); }
 }));
 
-const fetchCommand = mod.command("fetch").description("cache/register and download a mod release through the shared mod proxy cache")
-  .argument("<repository>", "mod repository URL")
-  .addOption(new Option("--out <file>", "write the archive here (default: out/<repository>-<version>.zip)"));
+const fetchCommand = mod.command("fetch").description(t("cache/register and download a mod release through the shared mod proxy cache"))
+  .argument("<repository>", t("mod repository URL"))
+  .addOption(new Option("--out <file>", t("write the archive here (default: out/<repository>-<version>.zip)")));
 modVariantOptions(fetchCommand);
 modSourceOptions(fetchCommand);
 proxyDirOptions(fetchCommand, { conflicts: ["modProxy"] });
@@ -57,7 +58,7 @@ fetchCommand.action(act<ModSourceOpts & ModVariantOpts & ProxyOpts & { out?: str
   if (!output) mkdirSync(dir, { recursive: true });
   writeFileSync(file, release.archive, { flag: "wx" });
   const path = relative(process.cwd(), file);
-  out(`${path}: ${release.mod.meta.manifest.id} ${release.mod.meta.manifest.version}`, {
+  out(t("{path}: {id} {version}", { path: path, id: release.mod.meta.manifest.id, version: release.mod.meta.manifest.version }), {
     ok: true, path, source: release.source.url, tag: release.tag, releaseId: release.releaseId,
     assetId: release.assetId, sha256: release.digest,
   });

@@ -2,6 +2,7 @@
   import { resolve } from "$app/paths";
   import Icon, { type IconName } from "#web/components/Icon.svelte";
   import { DISCORD_URL, REPO_URL } from "#web/site.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import firmware from "../../../../contract/firmware.json";
 
   const features: { icon: IconName; title: string; text: string }[] = [
@@ -18,25 +19,24 @@
 </script>
 
 <svelte:head>
-  <title>tinkerglass — mods for DJI Goggles 3</title>
-  <meta name="description" content="Install and manage mods on DJI Goggles 3 from the browser: PC Display, custom backgrounds and more." />
+  <title>{t("tinkerglass — mods for DJI Goggles 3")}</title>
+  <meta name="description" content={t("Install and manage mods on DJI Goggles 3 from the browser: PC Display, custom backgrounds and more.")} />
 </svelte:head>
 
 <section class="hero">
   <div class="wrap hero-in">
     <div class="copy">
-      <span class="eyebrow">For DJI Goggles 3 · firmware {firmware.platforms.zv902.latest}</span>
-      <h1>Mods for your goggles, <span class="grad-text">installed from the browser.</span></h1>
+      <span class="eyebrow">{t("For DJI Goggles 3 · firmware {version}", { version: firmware.platforms.zv902.latest })}</span>
+      <h1>{t("Mods for your goggles,")} <span class="grad-text">{t("installed from the browser.")}</span></h1>
       <p class="lede">
-        Plug the goggles in, click Install, and find new entries in their menu. Nothing to download,
-        no account, and everything can be removed again.
+        {t("Plug the goggles in, click Install, and find new entries in their menu. Nothing to download, no account, and everything can be removed again.")}
       </p>
       <div class="row cta">
-        <a class="btn primary big" href={resolve("/app")}><Icon name="plug" /> Open the app</a>
-        <a class="btn big" href={resolve("/mods")}>See the mods</a>
+        <a class="btn primary big" href={resolve("/app")}><Icon name="plug" /> {t("Open the app")}</a>
+        <a class="btn big" href={resolve("/mods")}>{t("See the mods")}</a>
       </div>
-      <p class="small muted">Works in Chrome or Edge on a computer, and Chrome on Android. Free and
-        <a href={REPO_URL}>open source</a>.</p>
+      <p class="small muted">{t("Works in Chrome or Edge on a computer, and Chrome on Android. Free and")}
+        <a href={REPO_URL}>{t("open source")}</a>.</p>
     </div>
     <div class="art" aria-hidden="true">
       <svg viewBox="0 0 360 260" width="100%">
@@ -65,34 +65,34 @@
 </section>
 
 <section class="wrap block">
-  <h2>What you get</h2>
+  <h2>{t("What you get")}</h2>
   <div class="grid three">
     {#each features as f (f.title)}
       <div class="card feature">
         <span class="ico"><Icon name={f.icon} size={22} /></span>
-        <h3>{f.title}</h3>
-        <p class="muted">{f.text}</p>
+        <h3>{t(f.title)}</h3>
+        <p class="muted">{t(f.text)}</p>
       </div>
     {/each}
   </div>
 </section>
 
 <section class="wrap block">
-  <h2>Three steps</h2>
+  <h2>{t("Three steps")}</h2>
   <ol class="steps">
-    <li><span class="n">1</span><div><h3>Connect</h3><p class="muted">Switch the goggles on and plug them in with a USB-C cable.</p></div></li>
-    <li><span class="n">2</span><div><h3>Install</h3><p class="muted">Pick your mods (the good ones are already ticked) and click Install. It takes about a minute.</p></div></li>
-    <li><span class="n">3</span><div><h3>Use</h3><p class="muted">The mods are in the goggles' menu. Want them after every power-on too? One switch.</p></div></li>
+    <li><span class="n">1</span><div><h3>{t("Connect")}</h3><p class="muted">{t("Switch the goggles on and plug them in with a USB-C cable.")}</p></div></li>
+    <li><span class="n">2</span><div><h3>{t("Install")}</h3><p class="muted">{t("Pick your mods (the good ones are already ticked) and click Install. It takes about a minute.")}</p></div></li>
+    <li><span class="n">3</span><div><h3>{t("Use")}</h3><p class="muted">{t("The mods are in the goggles' menu. Want them after every power-on too? One switch.")}</p></div></li>
   </ol>
 </section>
 
 <section class="wrap block">
-  <h2>Built to be safe</h2>
+  <h2>{t("Built to be safe")}</h2>
   <div class="grid two">
     {#each safety as f (f.title)}
       <div class="safe">
         <span class="ico"><Icon name={f.icon} size={20} /></span>
-        <div><h3>{f.title}</h3><p class="muted">{f.text}</p></div>
+        <div><h3>{t(f.title)}</h3><p class="muted">{t(f.text)}</p></div>
       </div>
     {/each}
   </div>
@@ -101,12 +101,11 @@
 <section class="wrap block">
   <div class="card community">
     <div>
-      <h2>Join the community</h2>
-      <p class="muted">Questions, ideas for the next mod, or something you built: talk to the people who make
-        tinkerglass and use it. Found a bug? Open an issue on GitHub.</p>
+      <h2>{t("Join the community")}</h2>
+      <p class="muted">{t("Questions, ideas for the next mod, or something you built: talk to the people who make tinkerglass and use it. Found a bug? Open an issue on GitHub.")}</p>
     </div>
     <div class="row cta">
-      <a class="btn primary big" href={DISCORD_URL}><Icon name="discord" /> Join the Discord</a>
+      <a class="btn primary big" href={DISCORD_URL}><Icon name="discord" /> {t("Join the Discord")}</a>
       <a class="btn big" href={REPO_URL}><Icon name="github" /> GitHub</a>
     </div>
   </div>
@@ -114,17 +113,15 @@
 
 <section class="wrap block">
   <div class="card need">
-    <h3>What you need</h3>
+    <h3>{t("What you need")}</h3>
     <ul>
-      <li>DJI Goggles 3 with firmware {firmware.platforms.zv902.latest} (update with DJI Fly first). DJI Goggles N3: experimental, firmware 01.00.0900 only.</li>
-      <li>Chrome or Edge on a computer, or Chrome on Android, and a USB-C cable. iPhone and iPad can't connect (iOS has no WebUSB).</li>
-      <li>On Windows: the WinUSB driver for the goggles' <b>BULK Interface (Interface 4)</b>, once (<a href="https://zadig.akeo.ie">Zadig</a>)</li>
+      <li>{t("DJI Goggles 3 with firmware {version} (update with DJI Fly first). DJI Goggles N3: experimental, firmware 01.00.0900 only.", { version: firmware.platforms.zv902.latest })}</li>
+      <li>{t("Chrome or Edge on a computer, or Chrome on Android, and a USB-C cable. iPhone and iPad can't connect (iOS has no WebUSB).")}</li>
+      <li>{t("On Windows: the WinUSB driver for the goggles'")} <b>{t("BULK Interface (Interface 4)")}</b>{t(", once")} (<a href="https://zadig.akeo.ie">Zadig</a>)</li>
     </ul>
   </div>
   <p class="small muted fine">
-    Enabling ADB is an unauthorized modification of your own device. It may void your warranty, and
-    DJI's terms may allow them to act on your account. Use it only on goggles you own. The software
-    comes without warranty.
+    {t("Enabling ADB is an unauthorized modification of your own device. It may void your warranty, and DJI's terms may allow them to act on your account. Use it only on goggles you own. The software comes without warranty.")}
   </p>
 </section>
 

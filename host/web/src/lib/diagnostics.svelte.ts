@@ -13,6 +13,7 @@ import {
 import { reportEnvironment } from "#core/report-environment.ts";
 import { enableAdb, UsbClaimError } from "#core/usb.ts";
 import { app } from "./app.svelte.ts";
+import { t } from "./i18n.svelte.ts";
 import { VERSION } from "./site.ts";
 import { WebAdbDevice, grantedAdbDevice } from "./webadb.ts";
 
@@ -92,7 +93,7 @@ class DiagnosticsState {
           close: () => w.close(),
         };
       }
-      this.log(`running read-only scan (${dev.label.replace(/^USB .*$/, "goggles")})…`);
+      this.log(t("running read-only scan ({device})…", { device: dev.label.replace(/^USB .*$/, "goggles") }));
       const diagnosticsLines = sanitizeLines(this.lines);
       const host = app.hostLog.length
         ? [...app.hostLog, "--- diagnostics ---", ...diagnosticsLines]
@@ -122,9 +123,11 @@ class DiagnosticsState {
       writable = null;
       this.stage = "done";
       this.log(
-        `done: ${res.summary.collected.length} file(s), ` +
-          `${res.summary.otherMods.blocking.length} blocking finding(s), ` +
-          `${res.summary.otherMods.warnings.length} warning(s)`,
+        t("done: {files} file(s), {blocking} blocking finding(s), {warnings} warning(s)", {
+          files: res.summary.collected.length,
+          blocking: res.summary.otherMods.blocking.length,
+          warnings: res.summary.otherMods.warnings.length,
+        }),
       );
     } catch (e) {
       if (writable) await writable.abort().catch(() => {});
@@ -153,7 +156,7 @@ class DiagnosticsState {
         try {
           this.pendingHandle = await picker({
             suggestedName: formatDiagnosticsFilename(),
-            types: [{ description: "ZIP archive", accept: { "application/zip": [".zip"] } }],
+            types: [{ description: t("ZIP archive"), accept: { "application/zip": [".zip"] } }],
           });
         } catch (e) {
           if (e instanceof Error && e.name === "AbortError") {
@@ -189,7 +192,7 @@ class DiagnosticsState {
         this.platformHint = r.alreadyEnabled ? undefined : r.firmware.platform;
         const twice = !r.alreadyEnabled && !!r.firmware.blackbox;
         this.stage = "waiting";
-        this.log("waiting for the goggles to come back in ADB mode…");
+        this.log(t("waiting for the goggles to come back in ADB mode…"));
         let seen: USBDevice | undefined;
         let same = 0;
         for (let i = 0; i < (twice ? 60 : 30) && !dev; i++) {
@@ -208,7 +211,7 @@ class DiagnosticsState {
         if (!dev) {
           this.needClick = true;
           this.stage = "idle";
-          this.log("click Choose the goggles to grant ADB access");
+          this.log(t("click Choose the goggles to grant ADB access"));
           return;
         }
       }
@@ -221,7 +224,7 @@ class DiagnosticsState {
       } else {
         this.error = e instanceof Error ? e.message : String(e);
       }
-      this.log(`error: ${e instanceof Error ? e.message : String(e)}`);
+      this.log(t("error: {error}", { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       this.running = false;
     }
@@ -244,7 +247,7 @@ class DiagnosticsState {
       } else {
         this.error = e instanceof Error ? e.message : String(e);
       }
-      this.log(`error: ${e instanceof Error ? e.message : String(e)}`);
+      this.log(t("error: {error}", { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       this.running = false;
     }
@@ -257,7 +260,7 @@ class DiagnosticsState {
     if (!app.dev && !(app.g && !app.g.link.lost)) {
       await app.connect();
       if (!app.dev && !app.g) {
-        if (app.claimError === null) app.error ??= "The goggles did not connect. Connect them in the app, then try again.";
+        if (app.claimError === null) app.error ??= t("The goggles did not connect. Connect them in the app, then try again.");
         this.removeFailed = true;
         return;
       }
@@ -284,7 +287,7 @@ class DiagnosticsState {
       await navigator.clipboard.writeText(JSON.stringify(this.result.summary, null, 2));
       return true;
     } catch {
-      this.error = "copy failed; use Download archive instead";
+      this.error = t("copy failed; use Download archive instead");
       return false;
     }
   }

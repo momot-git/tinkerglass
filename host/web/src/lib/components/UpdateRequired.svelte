@@ -5,6 +5,7 @@
   import { resolve } from "$app/paths";
   import { app } from "#web/app.svelte.ts";
   import Icon from "./Icon.svelte";
+  import { t } from "#web/i18n.svelte.ts";
 
   // installed mods are updated from a reviewed marketplace plan, as on the overview
   const update = () => {
@@ -17,8 +18,11 @@
 
 <div class="note warn">
   <Icon name="alert" />
-  <strong>Update the goggles first</strong>
-  <span>They run tinkerglass {app.outdated?.version || app.status?.version || ""}, which this app can't manage any more. The update
-    installs {app.bundle?.meta.version ?? "the current version"} with the same mods; your settings{app.bootState === "on" ? " and start at power-on" : ""} stay as they are.</span>
-  <div><button class="primary" onclick={update} disabled={!!app.busy || !app.bundle}><Icon name="download" size={18} /> Update</button></div>
+  <strong>{t("Update the goggles first")}</strong>
+  <span>{t("They run tinkerglass {version}, which this app can't manage any more. The update installs {target} with the same mods; your settings{start} stay as they are.", {
+    version: app.outdated?.version || app.status?.version || "",
+    target: app.bundle?.meta.version ?? t("the current version"),
+    start: app.bootState === "on" ? t(" and start at power-on") : "",
+  })}</span>
+  <div><button class="primary" onclick={update} disabled={!!app.busy || !app.bundle}><Icon name="download" size={18} /> {t("Update")}</button></div>
 </div>

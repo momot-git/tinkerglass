@@ -1,3 +1,4 @@
+import { t as tr } from "../../core/src/i18n.ts";
 // Device over the system `adb` binary (platform-tools). Works next to a
 // running adb server and `adb shell` in another terminal.
 import { execFile, spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -30,7 +31,7 @@ export function socketPipe(sock: Socket, shell: ChildProcessWithoutNullStreams, 
   const chunks: Uint8Array[] = [];
   let ended: Error | null = null, wake: (() => void) | null = null, said = "";
   let shellGone: string | null = null;
-  const end = (why: string) => { ended ??= new Error(`${why}${said.trim() ? `: ${said.trim()}` : ""}`); wake?.(); };
+  const end = (why: string) => { ended ??= new Error(tr("{why}{value}", { why: why, value: said.trim() ? `: ${said.trim()}` : "" })); wake?.(); };
   sock.on("data", (c: Buffer) => { chunks.push(new Uint8Array(c)); wake?.(); });
   // "close" comes after the last data: what the server sent before it ended is read first
   sock.on("close", () => end(shellGone ?? `${what} closed the connection`));
@@ -82,10 +83,10 @@ export function readyLine(p: ChildProcessWithoutNullStreams, line: string, timeo
     };
     const said = () => (err + out).trim().slice(-400);
     const onOut = (c: Buffer) => { out += c.toString(); if (out.split(/\r?\n/).includes(line)) done(); };
-    const onClose = (code: number | null, sig: string | null) => done(new Error(`${what} ended before it was ready (${sig ?? `exit ${code}`})${said() ? `: ${said()}` : ""}`));
+    const onClose = (code: number | null, sig: string | null) => done(new Error(tr("{what} ended before it was ready ({value}){value2}", { what: what, value: sig ?? `exit ${code}`, value2: said() ? `: ${said()}` : "" })));
     // a program that cannot start says so with "error" (and maybe no "close"); kept on: a late one would throw
-    p.on("error", (e) => done(new Error(`${what} could not start: ${e.message}`)));
-    const t = setTimeout(() => done(new Error(`${what} was not ready within ${timeoutMs / 1000} s${said() ? `: ${said()}` : ""}`)), timeoutMs);
+    p.on("error", (e) => done(new Error(tr("{what} could not start: {message}", { what: what, message: e.message }))));
+    const t = setTimeout(() => done(new Error(tr("{what} was not ready within {value} s{value2}", { what: what, value: timeoutMs / 1000, value2: said() ? `: ${said()}` : "" }))), timeoutMs);
     p.stdout.on("data", onOut);
     p.stderr.on("data", (c: Buffer) => { err = (err + c.toString()).slice(-400); });
     p.on("close", onClose);
@@ -117,7 +118,7 @@ export class AdbDevice implements Device {
 
   async sh(cmd: string): Promise<ShellResult> {
     const r = await adb([...this.sel, "shell", wrapRc(cmd)]);
-    if (r.code !== 0 && !r.out.length) throw new Error(`adb: ${r.err.trim() || "failed"}`);
+    if (r.code !== 0 && !r.out.length) throw new Error(tr("adb: {value}", { value: r.err.trim() || "failed" }));
     return parseRc(r.out.toString("utf8"));
   }
 
@@ -127,7 +128,7 @@ export class AdbDevice implements Device {
       const f = join(dir, "f");
       writeFileSync(f, data);
       const r = await adb([...this.sel, "push", f, path]);
-      if (r.code !== 0) throw new Error(`adb push ${path}: ${r.err.trim() || r.out.toString().trim()}`);
+      if (r.code !== 0) throw new Error(tr("adb push {path}: {value}", { path: path, value: r.err.trim() || r.out.toString().trim() }));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -138,7 +139,7 @@ export class AdbDevice implements Device {
     try {
       const f = join(dir, "f");
       const r = await adb([...this.sel, "pull", path, f]);
-      if (r.code !== 0) throw new Error(`adb pull ${path}: ${r.err.trim() || r.out.toString().trim()}`);
+      if (r.code !== 0) throw new Error(tr("adb pull {path}: {value}", { path: path, value: r.err.trim() || r.out.toString().trim() }));
       return new Uint8Array(readFileSync(f));
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -150,7 +151,7 @@ export class AdbDevice implements Device {
     try {
       const f = join(dir, "f");
       const r = await adb([...this.sel, "pull", path, f], { timeoutMs: 600_000 });
-      if (r.code !== 0) throw new Error(`adb pull ${path}: ${r.err.trim() || r.out.toString().trim()}`);
+      if (r.code !== 0) throw new Error(tr("adb pull {path}: {value}", { path: path, value: r.err.trim() || r.out.toString().trim() }));
       for await (const chunk of createReadStream(f, { highWaterMark: 256 * 1024 })) {
         const buf = chunk as Buffer;
         if (buf.length) await onChunk(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
@@ -174,14 +175,14 @@ export class AdbDevice implements Device {
     const port = Number(fwd.out.toString().trim());
     if (fwd.code !== 0 || !Number.isInteger(port) || port <= 0) {
       stop();
-      throw new Error(`adb forward to ${what}: ${fwd.err.trim() || fwd.out.toString().trim() || `exit ${fwd.code}`}`);
+      throw new Error(tr("adb forward to {what}: {value}", { what: what, value: fwd.err.trim() || fwd.out.toString().trim() || `exit ${fwd.code}` }));
     }
     const unforward = () => { void adb([...this.sel, "forward", "--remove", `tcp:${port}`], { timeoutMs: 10_000 }); };
     const sock = connect({ host: "127.0.0.1", port });
     sock.setNoDelay(true);
     try {
       await new Promise<void>((ok, fail) => { sock.once("connect", ok); sock.once("error", fail); });
-    } catch (e) { sock.destroy(); unforward(); stop(); throw new Error(`${what} through adb forward: ${(e as Error).message}`); }
+    } catch (e) { sock.destroy(); unforward(); stop(); throw new Error(tr("{what} through adb forward: {message}", { what: what, message: (e as Error).message })); }
     return socketPipe(sock, shell, what, unforward);
   }
 
@@ -195,19 +196,19 @@ export class AdbDevice implements Device {
  *  the host's server switches it when it starts (adblink.ts). `platformHint`: what the DUML
  *  handshake said, for goggles whose properties do not say. */
 export async function connectDevice(serial?: string, platformHint?: string): Promise<AdbDevice> {
-  if (!adbAvailable()) throw new Error("adb not found: install Android platform-tools (or set $ADB)");
+  if (!adbAvailable()) throw new Error(tr("adb not found: install Android platform-tools (or set $ADB)"));
   const want = serial ?? process.env.ANDROID_SERIAL;
   const devs = (await adbDevices()).filter((d) => d.state === "device");
   // Two goggles can report the same (placeholder) serial: `usb:<bus>-<port>` names one of them, which
   // `adb -s` takes and the list does not show.
   const usbPath = want !== undefined && /^usb:[0-9]+-[0-9]+(\.[0-9]+)*$/.test(want);
-  if (want && !usbPath && !devs.some((d) => d.serial === want)) throw new Error(`device ${want} not connected (adb devices)`);
+  if (want && !usbPath && !devs.some((d) => d.serial === want)) throw new Error(tr("device {want} not connected (adb devices)", { want: want }));
   if (want && usbPath) {
     const r = await adb(["-s", want, "get-state"]);
-    if (r.out.toString().trim() !== "device") throw new Error(`device ${want} not connected (adb devices)`);
+    if (r.out.toString().trim() !== "device") throw new Error(tr("device {want} not connected (adb devices)", { want: want }));
   }
-  if (!want && !devs.length) throw new Error("no ADB device: connect the goggles and run tg adb to enable ADB");
-  if (!want && devs.length > 1) throw new Error(`several ADB devices (${devs.map((d) => d.serial).join(", ")}): use --serial`);
+  if (!want && !devs.length) throw new Error(tr("no ADB device: connect the goggles and run tg adb to enable ADB"));
+  if (!want && devs.length > 1) throw new Error(tr("several ADB devices ({join}): use --serial", { join: devs.map((d) => d.serial).join(", ") }));
   const dev = new AdbDevice(want ?? devs[0].serial);
   await connected(dev, platformHint);
   return dev;

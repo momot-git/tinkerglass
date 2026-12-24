@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // Watching a session start, shared by `tg` and the web app: what the goggles are doing between
 // the start and the health check, read from fields tgd's status already has (over core.link).
 //
@@ -90,7 +91,7 @@ export function sessionPhase(s: TgdStatus | null): SessionPhase {
 interface Polled { status: TgdStatus | null; now: number; log: string }
 async function poll(g: LinkGoggles, withLog: boolean): Promise<Polled> {
   const s = await g.link.status();
-  if (!s.tgdStatus) throw new Error("status: tgd's part is missing");
+  if (!s.tgdStatus) throw new Error(t("status: tgd's part is missing"));
   // the log only feeds the settle estimate: a failed read must not cost the status
   return { status: fromLink(s.tgdStatus), now: Number(s.nowMs), log: withLog ? await g.log(12).catch(() => "") : "" };
 }

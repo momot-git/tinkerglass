@@ -1,4 +1,5 @@
 import { COLORS, DARK } from "./pwa.ts";
+import { t } from "#web/i18n.ts";
 
 export type ThemeMode = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
@@ -22,7 +23,7 @@ export function resolveTheme(mode: ThemeMode, systemDark: boolean): ResolvedThem
 }
 
 export function themeLabel(mode: ThemeMode): string {
-  return LABELS[mode];
+  return t(LABELS[mode]);
 }
 
 export function themeColorFor(resolved: ResolvedTheme, preview: boolean): string {

@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 // `tg screencast --serve` and `--stop`: the bridge's launch requests that a tap in the console
 // cannot be told apart from by name. A plain launch request is USB (mods/screencast/README.md).
 import { device, devPath } from "../../core/src/contract.ts";
@@ -24,7 +25,7 @@ async function readLog(dev: Device): Promise<{ id: string; text: string }> {
 export async function serveNetwork(dev: Device, log: (s: string) => void, timeoutMs = SERVE_MS): Promise<string> {
   const before = await readLog(dev);
   await launchApp(dev, "screencast", ["--network"]);
-  log("asked the goggles to serve the network");
+  log(t("asked the goggles to serve the network"));
   const end = Date.now() + timeoutMs;
   let now = before;
   while (Date.now() < end) {
@@ -37,10 +38,10 @@ export async function serveNetwork(dev: Device, log: (s: string) => void, timeou
     if (same) continue;
     const up = /\blistening on (\S+) TCP (\d+)$/m.exec(now.text);
     if (up) return `serving the network on ${up[1]}:${up[2]} (tg screencast --discover, or --host=${up[1]})`;
-    if (/\bmode usb\b/.test(now.text)) throw new Error("the bridge chose USB: this build's bridge does not know --network (push the screencast mod)");
+    if (/\bmode usb\b/.test(now.text)) throw new Error(t("the bridge chose USB: this build's bridge does not know --network (push the screencast mod)"));
   }
   const tail = now.text.trim().split("\n").slice(-3).join(" | ");
-  throw new Error(`the bridge did not start listening within ${Math.round(timeoutMs / 1000)} s${tail ? `: ${tail}` : " (no log; tg logs --mod=screencast)"}`);
+  throw new Error(t("the bridge did not start listening within {round} s{value}", { round: Math.round(timeoutMs / 1000), value: tail ? `: ${tail}` : " (no log; tg logs --mod=screencast)" }));
 }
 
 /** A bridge holds bridge.lock (a POSIX lock, which /proc/locks lists by inode) from its start to its exit. */
@@ -57,6 +58,6 @@ export async function stopServing(dev: Device, timeoutMs = STOP_MS): Promise<boo
     await sleep(POLL_MS);
     if (!(await bridgeRunning(dev))) return true;
   }
-  if (running) throw new Error("the bridge did not stop within " + Math.round(timeoutMs / 1000) + " s (tg logs --mod=screencast)");
+  if (running) throw new Error(t("the bridge did not stop within ") + Math.round(timeoutMs / 1000) + t(" s (tg logs --mod=screencast)"));
   return false;
 }

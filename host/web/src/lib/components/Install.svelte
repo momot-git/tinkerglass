@@ -9,6 +9,7 @@
   import { installsEnforcing } from "#core/selinux.ts";
   import { targetPlatform } from "#core/contract.ts";
   import { IS_DEV, PREVIEW_PR, SOURCE } from "#web/site.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
   import { modIcon } from "#web/mod-icons.ts";
   import InstallSpace from "./InstallSpace.svelte";
@@ -59,8 +60,8 @@
   {#if enforcing}
     <div class="note plain">
       <Icon name="info" />
-      <strong>Support for these goggles is experimental.</strong>
-      <span>There is no "Try" on them: an install stays until you uninstall it. If the new version does not start, the previous one comes back by itself.</span>
+      <strong>{t("Support for these goggles is experimental.")}</strong>
+      <span>{t('There is no "Try" on them: an install stays until you uninstall it. If the new version does not start, the previous one comes back by itself.')}</span>
     </div>
   {/if}
   {#if !reinstall}
@@ -70,22 +71,21 @@
   <div class="card main">
     <div class="row between head">
       <div class="stack tight">
-        <span class="eyebrow">{reinstall ? "Your mods" : "Ready to install"}</span>
-        <h2>{reinstall ? "Choose your mods" : "Install tinkerglass"} <span class="ver">{app.bundle?.meta.version ?? ""}</span></h2>
+        <span class="eyebrow">{reinstall ? t("Your mods") : t("Ready to install")}</span>
+        <h2>{reinstall ? t("Choose your mods") : t("Install tinkerglass")} <span class="ver">{app.bundle?.meta.version ?? ""}</span></h2>
       </div>
     </div>
     <p class="muted">
       {#if preview}
-        {IS_DEV ? "This development build may be unstable." : "This is a preview of unreviewed code."} "Try" runs it until the goggles restart; nothing stays on them.
+        {IS_DEV ? t("This development build may be unstable.") : t("This is a preview of unreviewed code.")} {t('"Try" runs it until the goggles restart; nothing stays on them.')}
       {:else if reinstall}
-        The goggles' menu restarts once with the new choice. Your settings stay.
+        {t("The goggles' menu restarts once with the new choice. Your settings stay.")}
       {:else}
-        The mods start right away and appear in the goggles' menu. They run until you switch the goggles off; you can
-        make them start by themselves afterwards.
+        {t("The mods start right away and appear in the goggles' menu. They run until you switch the goggles off; you can make them start by themselves afterwards.")}
       {/if}
     </p>
 
-    <ul class="mods" aria-label="Mods">
+    <ul class="mods" aria-label={t("Mods")}>
       {#each mods as m (m.manifest.id)}
         {@const x = m.manifest}
         {@const needed = required.get(x.id)}
@@ -96,14 +96,14 @@
             <span class="mico"><Icon name={modIcon(x.id)} size={22} /></span>
             <span class="body">
               <span class="name"><strong>{x.name}</strong>
-                {#if x.default}<span class="pill accent">Recommended</span>{/if}
-                {#if modMaturity(x) !== "stable"}<span class="pill warn">{modMaturity(x).toUpperCase()}</span>{/if}</span>
+                {#if x.default}<span class="pill accent">{t("Recommended")}</span>{/if}
+                {#if modMaturity(x) !== "stable"}<span class="pill warn">{t(modMaturity(x)).toUpperCase()}</span>{/if}</span>
               <span class="muted small">{x.summary}</span>
-              {#if needed}<span class="small">Required by {needed}: installed with it.</span>{/if}
+              {#if needed}<span class="small">{t("Required by {mod}: installed with it.", { mod: needed })}</span>{/if}
               {#if x.schema === 3 && (!app.fw?.version || !supportsFirmware(x, platform, app.fw.version))}
-                <span class="small warn">Requires platform / firmware: {Object.entries(x.platforms).map(([p, range]) => `${p} ${range}`).join(", ")}.</span>
+                <span class="small warn">{t("Requires platform / firmware: {list}.", { list: Object.entries(x.platforms).map(([p, range]) => `${p} ${range}`).join(", ") })}</span>
               {:else if x.schema === 2 && x.firmware && app.fw?.status === "supported" && app.fw.version && !x.firmware.includes(app.fw.version)}
-                <span class="small warn">Tested on firmware {x.firmware.join(", ")} only.</span>
+                <span class="small warn">{t("Tested on firmware {versions} only.", { versions: x.firmware.join(", ") })}</span>
               {/if}
             </span>
             <span class="tick" aria-hidden="true"><Icon name="check" size={16} /></span>
@@ -114,25 +114,28 @@
 
     {#if hidden}
       <p class="muted small" data-testid="hidden-selection">
-        {hidden} chosen alpha mod{hidden === 1 ? " is" : "s are"} not listed while Developer mode is off, and
-        {hidden === 1 ? "is" : "are"} installed with the rest.
+        {hidden === 1
+          ? t("{count} chosen alpha mod is not listed while Developer mode is off, and is installed with the rest.", { count: hidden })
+          : t("{count} chosen alpha mods are not listed while Developer mode is off, and are installed with the rest.", { count: hidden })}
       </p>
     {/if}
 
     <InstallSpace mods={selection} />
     <div class="row actions">
       <button class="primary big" onclick={() => go(false)} disabled={blocked}>
-        <Icon name="download" /> {reinstall ? `Install ${selected} mod${selected === 1 ? "" : "s"}` : "Install"}
+        <Icon name="download" /> {reinstall
+          ? (selected === 1 ? t("Install {count} mod", { count: selected }) : t("Install {count} mods", { count: selected }))
+          : t("Install")}
       </button>
-      {#if reinstall}<button class="ghost" onclick={() => { app.screen = "overview"; void goto(resolve("/app")); }} disabled={!!app.busy}>Cancel</button>{/if}
+      {#if reinstall}<button class="ghost" onclick={() => { app.screen = "overview"; void goto(resolve("/app")); }} disabled={!!app.busy}>{t("Cancel")}</button>{/if}
       <!-- not when installed (outside previews): a try would hide the installed mods until the next restart -->
-      {#if (!reinstall || preview) && app.backend.ram}<button class="big ghost" onclick={() => go(true)} disabled={blocked}>Just try it (until restart)</button>{/if}
+      {#if (!reinstall || preview) && app.backend.ram}<button class="big ghost" onclick={() => go(true)} disabled={blocked}>{t("Just try it (until restart)")}</button>{/if}
     </div>
-    <p class="small muted">{selected - hidden} of {mods.length} selected. The display and menu services come with every install.</p>
+    <p class="small muted">{t("{selected} of {total} selected. The display and menu services come with every install.", { selected: selected - hidden, total: mods.length })}</p>
   </div>
 
   {#if app.lines.length}
-    <details class="small"><summary>Connection details</summary><pre class="log">{app.lines.join("\n")}</pre></details>
+    <details class="small"><summary>{t("Connection details")}</summary><pre class="log">{app.lines.join("\n")}</pre></details>
   {/if}
 </div>
 {/if}

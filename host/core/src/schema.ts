@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { validateMod, validateModContract, validateRelease } from "./gen/validators.js";
 import type { Manifest } from "./mod/manifest.ts";
 import type { ModReleaseMeta } from "./mod/release.ts";
@@ -7,8 +8,8 @@ type Validator = typeof validateMod;
 function validate(validator: Validator, value: unknown, where: string): void {
   if (validator(value)) return;
   const details = validator.errors?.filter((error) => error.keyword !== "if").map((error) =>
-    `${error.instancePath || "/"} ${error.keyword === "false schema" ? "is not allowed" : error.message ?? error.keyword}`).join("; ");
-  throw new Error(`${where}: ${details || "invalid JSON"}`);
+    t("{value} {value2}", { value: error.instancePath || "/", value2: error.keyword === "false schema" ? "is not allowed" : error.message ?? error.keyword })).join(t("; "));
+  throw new Error(t("{where}: {value}", { where: where, value: details || "invalid JSON" }));
 }
 
 /** Validate manifest structure; validateManifest also checks semantic relationships. */

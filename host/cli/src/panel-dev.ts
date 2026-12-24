@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
@@ -55,7 +56,7 @@ export function livePanels(root: string, mods: LivePanel[], bundleDir?: string):
               res.writeHead(409, { "content-type": "text/plain", "cache-control": "no-store" });
               res.end(failure?.revision === changed
                 ? `local mod build failed: ${failure.message}`
-                : "local mod bundle is rebuilding; retry the preview after the build completes");
+                : t("local mod bundle is rebuilding; retry the preview after the build completes"));
               return;
             }
             const zip = req.method === "HEAD" ? null : readFileSync(join(bundleDir, "bundle.zip"));
@@ -70,7 +71,7 @@ export function livePanels(root: string, mods: LivePanel[], bundleDir?: string):
         const prefix = "__tg_live/panel/";
         if (!path.startsWith(prefix)) return next();
         const panel = panels.find((item) => item.panel && item.id === path.slice(prefix.length));
-        if (!panel) { res.writeHead(404).end("unknown local panel"); return; }
+        if (!panel) { res.writeHead(404).end(t("unknown local panel")); return; }
         void buildPanelHtml(root, panel.dir).then((html) => {
           res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
             "content-security-policy": "sandbox allow-scripts" });

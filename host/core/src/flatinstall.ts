@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // The install of the flat layout (Goggles N3). There is one set of files, replaced in place, so:
 // - flat.index goes first and comes back last. Without it tgd leaves the stock UI alone
 //   and nothing counts as installed: an install cut short never runs a mix of two versions.
@@ -41,7 +42,7 @@ const inVendor = (f: { dest: string }) => f.dest.startsWith("/vendor/");
 
 function layout(fw: FirmwareInfo): FlatInstallConfig {
   if (fw.installLayout !== "vendor_flat" || !fw.flat)
-    throw new Error(`${fw.platform} firmware ${fw.version ?? "unknown"} does not use the flat /vendor layout`);
+    throw new Error(t("{platform} firmware {value} does not use the flat /vendor layout", { platform: fw.platform, value: fw.version ?? "unknown" }));
   return fw.flat;
 }
 
@@ -55,7 +56,7 @@ export async function readFlatSnapshot(dev: Device, fw: FirmwareInfo, log: Log =
   try {
     for (const f of flatIndexFiles(new TextDecoder().decode(index), cfg).all) {
       const data = await dev.pull(f.dest);
-      if (await sha256Hex(data) !== f.hash) throw new Error(`${f.dest} is not the installed file`);
+      if (await sha256Hex(data) !== f.hash) throw new Error(t("{dest} is not the installed file", { dest: f.dest }));
       files.push({ dest: f.dest, data, mode: f.mode, sha256: f.hash });
     }
   } catch (e) {
@@ -66,7 +67,7 @@ export async function readFlatSnapshot(dev: Device, fw: FirmwareInfo, log: Log =
   // install intact when the writer would refuse one of its saved modes.
   for (const f of files)
     if (inVendor(f) && !validVendorMode(f.mode))
-      throw new Error(`cannot restore ${f.dest} with mode ${f.mode}; update cancelled`);
+      throw new Error(t("cannot restore {dest} with mode {mode}; update cancelled", { dest: f.dest, mode: f.mode }));
   // a test build from before tgd ran here: nothing could start it again
   return files.some((f) => f.dest === `${cfg.data_current}/${device.files.tgd}`) ? { index, files } : null;
 }
@@ -120,7 +121,7 @@ export async function installFlat(
   const plan = await makePlan(bundle, sel, fw.version, fw.platform);
   const flat = await makeFlatPlan(plan, fw);
   const index = flat.files.find((f) => f.dest === indexPath(cfg));
-  if (!index) throw new Error("the flat plan has no flat.index");
+  if (!index) throw new Error(t("the flat plan has no flat.index"));
   const dirs: string[] = device.tree.data_dirs.map((k) => device.paths[k as keyof typeof device.paths]);
   for (const k of device.tree.mod_dirs) for (const d of flat.modDirs) dirs.push(`${device.paths[k as keyof typeof device.paths]}/${d}`);
   const version = { index: index.data, files: flat.files.filter((f) => f !== index) };

@@ -5,6 +5,10 @@ import type { ControlLink, Pipe } from "#core/link.ts";
 import { accessUnit, type AccessUnit } from "./h264.ts";
 import type { Health } from "./health.ts";
 import { hello, newNonce, PIXFMT, ping, quit, Reader, type Info, type Want } from "./wire.ts";
+import { createPanelT } from "#tg/panel-i18n";
+import zh from "./i18n-zh.ts";
+
+const t = createPanelT(zh);
 
 export interface CastOptions {
   /** over the link: the connection the bridge is launched on */
@@ -64,33 +68,34 @@ async function launch(control: ControlLink): Promise<number> {
 }
 
 const CANCELLED = "the start was cancelled";
+const cancelled = () => t(CANCELLED);
 
 /** Resolves with CANCELLED once `signal` aborts; never without one. */
 function cancelledBy(signal?: AbortSignal): Promise<string> {
   return new Promise<string>((ok) => {
-    if (signal?.aborted) ok(CANCELLED);
-    else signal?.addEventListener("abort", () => ok(CANCELLED), { once: true });
+    if (signal?.aborted) ok(cancelled());
+    else signal?.addEventListener("abort", () => ok(cancelled()), { once: true });
   });
 }
 
 /** The stream over the link: the bridge is launched, then its stream opened. A cancel does not wait
  *  for a launch already sent (that bridge, never opened, exits after FIRST_CLIENT_S) or for a
  *  stream being opened (it is closed when it arrives). */
-async function linkStream(link: ControlLink, o: CastOptions, cancelled: Promise<string>): Promise<Pipe> {
-  if (o.signal?.aborted) throw new Error(CANCELLED);
-  const pid = await Promise.race([launch(link), cancelled]);
-  if (typeof pid === "string" || o.signal?.aborted) throw new Error(CANCELLED);
+async function linkStream(link: ControlLink, o: CastOptions, cancelSignal: Promise<string>): Promise<Pipe> {
+  if (o.signal?.aborted) throw new Error(cancelled());
+  const pid = await Promise.race([launch(link), cancelSignal]);
+  if (typeof pid === "string" || o.signal?.aborted) throw new Error(cancelled());
   o.onLog?.(`bridge started (pid ${pid})`);
   const fake = seam.stream && (!seam.link || seam.link === link) ? seam.stream : null;
   const opening = (fake ?? (() => link.openStream(SERVICE, pid)))();
-  const stream = await Promise.race([opening, cancelled]);
+  const stream = await Promise.race([opening, cancelSignal]);
   if (typeof stream === "string") {
     void opening.then((s) => s.close().catch(() => {}), () => {});
-    throw new Error(CANCELLED);
+    throw new Error(cancelled());
   }
   if (o.signal?.aborted) {
     void stream.close().catch(() => {});     // not awaited: its StreamClose may wait the link's reply timeout
-    throw new Error(CANCELLED);
+    throw new Error(cancelled());
   }
   return stream;
 }
@@ -113,14 +118,14 @@ function signal<T>() {
 
 export async function startCast(o: CastOptions): Promise<Cast> {
   if (!o.link && !o.pipe) throw new Error("startCast needs a link or a pipe");
-  const where = o.pipe ? "network connection" : "link stream";
-  const cancelled = cancelledBy(o.signal);
+  const where = o.pipe ? t("network connection") : t("link stream");
+  const cancelSignal = cancelledBy(o.signal);
   // a start that fails before the session ends the health it was given: the panel shows why, not "connecting"
   const startFailed = (e: unknown) => { o.health.end(e instanceof Error ? e.message : String(e)); return e; };
-  const video = o.pipe ?? await linkStream(o.link!, o, cancelled).catch((e) => { throw startFailed(e); });
+  const video = o.pipe ?? await linkStream(o.link!, o, cancelSignal).catch((e) => { throw startFailed(e); });
   if (o.signal?.aborted) {
     void video.close().catch(() => {});      // closed, but not waited for (as in linkStream)
-    throw startFailed(new Error(CANCELLED));
+    throw startFailed(new Error(cancelled()));
   }
   const h = o.health;
   const nonce = newNonce();
@@ -134,18 +139,18 @@ export async function startCast(o: CastOptions): Promise<Cast> {
   // sends go out in order
   let tail: Promise<void> = Promise.resolve();
   let heard = performance.now();
-  const transport = o.pipe ? "network" : "link";
+  const transport = o.pipe ? t("network") : t("link");
   // a transport failure or a silent bridge after the start ends the cast as failed and releases the transport
   const lost = (why: string) => { if (running) { failed = true; void stop(why); } };
-  const send = (b: Uint8Array) => (tail = tail.then(() => video.send(b)).catch((e) => lost(`${transport}: ${(e as Error).message}`)));
+  const send = (b: Uint8Array) => (tail = tail.then(() => video.send(b)).catch((e) => lost(t("{transport}: {error}", { transport, error: (e as Error).message }))));
   const pinger = setInterval(() => {
-    if (info && performance.now() - heard > SILENT_MS) lost(`the Screen Cast bridge sent nothing for ${SILENT_MS / 1000} s`);
+    if (info && performance.now() - heard > SILENT_MS) lost(t("the Screen Cast bridge sent nothing for {seconds} s", { seconds: SILENT_MS / 1000 }));
     else send(ping(performance.now() * 1000));
   }, PING_MS);
 
   // every caller waits for the one shutdown: a retry must not start while it can still end the shared health
   let stopping: Promise<void> | undefined;
-  const stop = (why = "stopped") => stopping ??= (async () => {
+  const stop = (why = t("stopped")) => stopping ??= (async () => {
     running = false;
     clearInterval(pinger);
     // only once answered: a bridge that has not answered has nothing to quit
@@ -175,17 +180,17 @@ export async function startCast(o: CastOptions): Promise<Cast> {
           }
           else if (m.type === "stat") h.stat(m.stat);
           else if (m.type === "pong") h.clock.sample(m.pcUs, m.deviceUs, performance.now() * 1000);
-          else if (m.type === "done") { await stop(`the goggles ended the cast: ${m.reason}`); return; }
+          else if (m.type === "done") { await stop(t("the goggles ended the cast: {reason}", { reason: m.reason })); return; }
         }
       }
     } catch (e) {
-      lost(`${transport}: ${(e as Error).message}`);
+      lost(t("{transport}: {error}", { transport, error: (e as Error).message }));
     }
   })();
 
   /** The session up to `step`, or why it failed (the session is stopped then). */
   const until = async <T>(step: Promise<T>, d: Deadline): Promise<T> => {
-    const r = await Promise.race([step, ended.promise, d.expired, cancelled]);
+    const r = await Promise.race([step, ended.promise, d.expired, cancelSignal]);
     d.cancel();
     if (typeof r !== "string") return r;
     await stop(r);
@@ -194,9 +199,9 @@ export async function startCast(o: CastOptions): Promise<Cast> {
 
   send(ping(performance.now() * 1000));
   send(hello(nonce, o.want));
-  const first = await until(gotInfo.promise, deadline(o.want.format === "nv12" ? NV12_INFO_MS : INFO_MS, `the Screen Cast bridge did not answer on the ${where}`));
+  const first = await until(gotInfo.promise, deadline(o.want.format === "nv12" ? NV12_INFO_MS : INFO_MS, t("the Screen Cast bridge did not answer on the {where}", { where })));
   // INFO then DONE is a refusal for any format: a frame, or the end, decides
-  await until(gotFrame.promise, deadline(FIRST_FRAME_MS, `no frame within ${FIRST_FRAME_MS / 1000} s`));
+  await until(gotFrame.promise, deadline(FIRST_FRAME_MS, t("no frame within {seconds} s", { seconds: FIRST_FRAME_MS / 1000 })));
   if (reader.skipped) o.onLog?.(`skipped ${reader.skipped} bytes of an earlier session`);
   return { info: first, failed: () => failed, ended: ended.promise, stop };
 }

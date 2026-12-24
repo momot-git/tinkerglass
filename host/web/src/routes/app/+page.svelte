@@ -18,6 +18,7 @@
   import ReportButtons from "#web/components/ReportButtons.svelte";
   import ErrorNote from "#web/components/ErrorNote.svelte";
   import { WRITE_UNKNOWN } from "#web/app.svelte.ts";
+  import { t } from "#web/i18n.svelte.ts";
 
   onMount(() => {
     app.appOpen = true;
@@ -47,14 +48,14 @@
   });
 </script>
 
-<svelte:head><title>tinkerglass — app</title></svelte:head>
+<svelte:head><title>{t("tinkerglass — app")}</title></svelte:head>
 
 <svelte:document onpointerdowncapture={blockedPress} />
 
 <section class="wrap stack page">
   {#if app.writeUnknown}
-    <ErrorNote title="The goggles may still be writing" text={WRITE_UNKNOWN}>
-      <div class="row"><button onclick={() => void app.checkWrite()}><Icon name="refresh" size={16} /> Check status</button></div>
+    <ErrorNote title={t("The goggles may still be writing")} text={t(WRITE_UNKNOWN)}>
+      <div class="row"><button onclick={() => void app.checkWrite()}><Icon name="refresh" size={16} /> {t("Check status")}</button></div>
       {#if app.writeCheckError}<p role="alert" style="color: var(--bad)">{app.writeCheckError}</p>{/if}
     </ErrorNote>
   {/if}
@@ -64,9 +65,9 @@
   {#if app.error && app.screen !== "working" && app.screen !== "marketplace"}
     <div class="note bad" role="alert">
       <Icon name="alert" />
-      <strong>Something went wrong</strong>
+      <strong>{t("Something went wrong")}</strong>
       <Message text={app.error} />
-      <div class="row"><button class="link" onclick={() => (app.error = null)}>Dismiss</button> <ReportButtons /> <a class="small" href={resolve("/app/diagnostics")}>Diagnostics</a></div>
+      <div class="row"><button class="link" onclick={() => (app.error = null)}>{t("Dismiss")}</button> <ReportButtons /> <a class="small" href={resolve("/app/diagnostics")}>{t("Diagnostics")}</a></div>
     </div>
   {/if}
 
@@ -74,33 +75,28 @@
     <div class="stack unsupported">
       <span class="ico bad"><Icon name="unlink" size={24} /></span>
       {#if ios}
-        <h1>iPhone and iPad can't connect to the goggles</h1>
-        <p class="lead">Apple lets no browser on iOS or iPadOS talk to USB devices (WebUSB), not even Chrome or Edge there.</p>
+        <h1>{t("iPhone and iPad can't connect to the goggles")}</h1>
+        <p class="lead">{t("Apple lets no browser on iOS or iPadOS talk to USB devices (WebUSB), not even Chrome or Edge there.")}</p>
       {:else if typeof window !== "undefined" && !window.isSecureContext}
-        <h1>Open this page over https</h1>
-        <p class="lead">Browsers allow USB access only on secure pages (https, or localhost).</p>
+        <h1>{t("Open this page over https")}</h1>
+        <p class="lead">{t("Browsers allow USB access only on secure pages (https, or localhost).")}</p>
       {:else}
-        <h1>This browser can't talk to USB devices</h1>
-        <p class="lead">tinkerglass connects to the goggles over USB from the page, and that needs WebUSB. Only Chromium-based
-          browsers have it; Firefox and Safari don't.</p>
+        <h1>{t("This browser can't talk to USB devices")}</h1>
+        <p class="lead">{t("tinkerglass connects to the goggles over USB from the page, and that needs WebUSB. Only Chromium-based browsers have it; Firefox and Safari don't.")}</p>
       {/if}
 
-      <h2>Easiest: another browser</h2>
-      <p class="muted">Open this page in <strong>Chrome</strong>, <strong>Edge</strong>, Brave or Opera on a Windows, macOS or Linux
-        computer, or in Chrome on an Android phone, plug in the goggles and click Connect. Nothing needs installing.</p>
+      <h2>{t("Easiest: another browser")}</h2>
+      <p class="muted">{t("Open this page in")} <strong>Chrome</strong>, <strong>Edge</strong>{t(", Brave or Opera on a Windows, macOS or Linux computer, or in Chrome on an Android phone, plug in the goggles and click Connect. Nothing needs installing.")}</p>
 
-      <h2>No such browser? Install with the command line</h2>
-      <p class="muted">The same install is available as a command, <code>tg</code>, from
-        <a href="https://www.npmjs.com/package/tinkerglass">npm</a>. You need <a href="https://nodejs.org">Node.js</a> 24 or newer
-        and Android's <code>adb</code> on a computer:</p>
+      <h2>{t("No such browser? Install with the command line")}</h2>
+      <p class="muted">{t("The same install is available as a command,")} <code>tg</code>{t(", from")}
+        <a href="https://www.npmjs.com/package/tinkerglass">npm</a>{t(". You need")} <a href="https://nodejs.org">Node.js</a>{t(" 24 or newer and Android's")}
+        <code>adb</code>{t(" on a computer:")}</p>
       <pre class="cmd">npm i -g tinkerglass
 tg doctor     # checks this computer's tools and the goggles
 tg adb        # turns on ADB over USB (the goggles on, plugged in)
 tg install    # installs the published release with its default mods</pre>
-      <p class="small muted"><code>tg status</code> shows what is
-        installed, and <code>tg logs -f</code> follows the goggles' log. The CLI installs, updates and removes tinkerglass,
-        starts and stops the mods and sets their options (<code>tg config</code>); the app in the browser stays the nicer way to
-        manage and set up mods. Details: <a href="https://github.com/tinkerglass-org/tinkerglass/blob/main/docs/dev.md">docs/dev.md</a>.</p>
+      <p class="small muted"><code>tg status</code> {t("shows what is installed, and")} <code>tg logs -f</code>{t(" follows the goggles' log. The CLI installs, updates and removes tinkerglass, starts and stops the mods and sets their options (")}<code>tg config</code>{t("); the app in the browser stays the nicer way to manage and set up mods. Details:")} <a href="https://github.com/tinkerglass-org/tinkerglass/blob/main/docs/dev.md">docs/dev.md</a>.</p>
     </div>
   {:else if app.screen === "start" || app.screen === "connecting"}
     <Connect />

@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // Boot start as people see it: what it does, when it turns itself off, and its state, in
 // one place for `tg boot`/`tg status` and the web app. The behaviour is tgd's (session.c, boot.c;
 // docs/safety.md); the numbers come from the contract.
@@ -10,21 +11,21 @@ const count = (n: number) => ["no", "one", "two", "three", "four"][n] ?? String(
 /** The rules, in plain words. `again` names how to switch it on again ("here", "tg boot on"). */
 export function bootStartNote(again = "here") {
   return {
-    what: "The mods start by themselves at every normal power-on, about 20 s in, after the stock menu.",
+    what: t("The mods start by themselves at every normal power-on, about 20 s in, after the stock menu."),
     oneBoot: {
-      title: "Skipped for one boot only",
+      title: t("Skipped for one boot only"),
       items: [
-        "you tap BACK repeatedly in the first ~25 s after power-on",
+        t("you tap BACK repeatedly in the first ~25 s after power-on"),
         "the goggles start in charging mode (switched off on USB)",
-        "DJI is about to test a firmware update",
+        t("DJI is about to test a firmware update"),
       ],
     },
     untilOn: {
       title: `Turned off until you switch it on again ${again}`,
       items: [
         `${count(device.limits.boot_attempts_max)} starts in a row failed to run ${device.limits.health_check_s} s without trouble (a crash, a hang, or a power cut or switch-off in that time)`,
-        "DJI updated the goggles' firmware",
-        "DJI cleared the goggles' cache",
+        t("DJI updated the goggles' firmware"),
+        t("DJI cleared the goggles' cache"),
       ],
     },
   };
@@ -56,8 +57,8 @@ export function bootStartPause(s: TgdStatus | null): string | null {
   const failed = failedStarts(s);
   if (failed >= s.attempts_max)
     return `${count(failed)} starts in a row didn't run ${device.limits.health_check_s} s without trouble`;
-  if (s.build.installed && s.build.current !== s.build.installed) return "the goggles' firmware changed since the install";
-  if (s.boot_trigger === false) return "the boot trigger is missing (DJI cleared the cache or updated the goggles)";
+  if (s.build.installed && s.build.current !== s.build.installed) return t("the goggles' firmware changed since the install");
+  if (s.boot_trigger === false) return t("the boot trigger is missing (DJI cleared the cache or updated the goggles)");
   return null;
 }
 
@@ -74,12 +75,12 @@ export function lastBoot(s: TgdStatus | null): { at: Date | null; text: string; 
   const m = /^(\d{4}-\d\d-\d\dT\S+)\s+(.*)$/.exec(raw);
   const at = m ? new Date(m[1]) : null, what = m ? m[2] : raw;
   const map: [RegExp, string, "ok" | "warn" | "bad" | "idle"][] = [
-    [/^ok\b/, "Started fine", "ok"],
-    [/^bypassed/, "Skipped: BACK at power-on", "idle"],
-    [/^skipped: firmware build changed/, "Skipped: the firmware changed", "warn"],
+    [/^ok\b/, t("Started fine"), "ok"],
+    [/^bypassed/, t("Skipped: BACK at power-on"), "idle"],
+    [/^skipped: firmware build changed/, t("Skipped: the firmware changed"), "warn"],
     [/^skipped: /, "S" + what.slice(1), "idle"],
-    [/^paused/, "Paused after starts that went wrong", "bad"],
-    [/^failed: boot start paused/, "Failed, boot start paused", "bad"],
+    [/^paused/, t("Paused after starts that went wrong"), "bad"],
+    [/^failed: boot start paused/, t("Failed, boot start paused"), "bad"],
     [/^failed/, "F" + what.slice(1), "bad"],
   ];
   for (const [re, text, tone] of map) if (re.test(what)) return { at: at && !Number.isNaN(at.getTime()) ? at : null, text, tone };

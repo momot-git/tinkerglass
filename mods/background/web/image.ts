@@ -1,5 +1,6 @@
 // Turn any picture into the home screen background the stock UI loads: a 1920x1080 JPEG
 // (background_disconnect.jpg in extern_bitmap), filled or fitted, on black.
+import { t } from "./text.ts";
 
 export const SCREEN_W = 1920;
 export const SCREEN_H = 1080;
@@ -9,7 +10,7 @@ function loadImage(file: File): Promise<HTMLImageElement> {
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("cannot load image")); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(t("cannot load image"))); };
     img.src = url;
   });
 }
@@ -40,12 +41,12 @@ export async function toScreenJpeg(
   canvas.width = SCREEN_W;
   canvas.height = SCREEN_H;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("no canvas 2d context");
+  if (!ctx) throw new Error(t("no canvas 2d context"));
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
   drawFitted(ctx, img, fit);
   const blob: Blob = await new Promise((res, rej) =>
-    canvas.toBlob((b) => (b ? res(b) : rej(new Error("JPEG encode failed"))), "image/jpeg", quality),
+    canvas.toBlob((b) => (b ? res(b) : rej(new Error(t("JPEG encode failed")))), "image/jpeg", quality),
   );
   return new Uint8Array(await blob.arrayBuffer()) as Uint8Array<ArrayBuffer>;
 }

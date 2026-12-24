@@ -2,17 +2,18 @@
   // "A new version is ready": the switch happens only on this click, never during an operation.
   import { app } from "#web/app.svelte.ts";
   import { updates } from "#web/update.svelte.ts";
+  import { t } from "#web/i18n.svelte.ts";
 </script>
 
 {#if (updates.waiting || updates.stale) && !updates.dismissed}
   <div class="update" role="status">
     <p>
-      <strong>{updates.stale ? "tinkerglass was updated in another tab." : "A new version of tinkerglass is ready."}</strong>
-      {#if app.busy}Reload when “{app.busy}” is done.{:else if updates.blocked}Another tinkerglass tab is busy; reload when it is done.{:else if app.g}Reloading disconnects the goggles; connect again afterwards.{/if}
+      <strong>{updates.stale ? t("tinkerglass was updated in another tab.") : t("A new version of tinkerglass is ready.")}</strong>
+      {#if app.busy}{t("Reload when “{task}” is done.", { task: app.busy ?? "" })} {:else if updates.blocked}{t("Another tinkerglass tab is busy; reload when it is done.")}{:else if app.g}{t("Reloading disconnects the goggles; connect again afterwards.")}{/if}
     </p>
     <div class="row">
-      <button class="primary" onclick={() => updates.reload()} disabled={!!app.busy}>Reload</button>
-      <button class="link" onclick={() => (updates.dismissed = true)}>Later</button>
+      <button class="primary" onclick={() => updates.reload()} disabled={!!app.busy}>{t("Reload")}</button>
+      <button class="link" onclick={() => (updates.dismissed = true)}>{t("Later")}</button>
     </div>
   </div>
   <!-- room to scroll the end of the page out from under the notice -->

@@ -1,3 +1,7 @@
+CJK glyph bitmaps in the generated .tgf files are rendered from Noto Sans SC:
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+Noto Sans SC is licensed under the SIL Open Font License, Version 1.1 (the license below).
+
 Copyright 2020 Braille Institute of America, Inc.
 Copyright 2020-2024 The Atkinson Hyperlegible Mono Project Authors
 (https://github.com/googlefonts/atkinson-hyperlegible-next-mono)

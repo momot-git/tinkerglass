@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { app } from "#web/app.svelte.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import { devPath } from "#core/contract.ts";
   import ReportButtons from "./ReportButtons.svelte";
 
@@ -21,8 +22,8 @@
   $effect(() => { void source; void app.g; void app.lines; void load().catch(() => {}); });
   $effect(() => {
     if (!follow || source === "pc") return;
-    const t = setInterval(() => void load().catch(() => {}), 3000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => void load().catch(() => {}), 3000);
+    return () => clearInterval(timer);
   });
 
   const lines = $derived(text.split("\n").filter(Boolean));
@@ -34,28 +35,28 @@
 
 <div class="card">
   <div class="row">
-    <select id="log-source" bind:value={source} aria-label="Log">
-      <option value="tinkerglass">tinkerglass log</option>
-      <option value="bridge">PC Display bridge</option>
-      <option value="pc">this computer</option>
+    <select id="log-source" bind:value={source} aria-label={t("Log")}>
+      <option value="tinkerglass">{t("tinkerglass log")}</option>
+      <option value="bridge">{t("PC Display bridge")}</option>
+      <option value="pc">{t("this computer")}</option>
     </select>
     {#if source === "tinkerglass"}
-      <select id="log-comp" bind:value={comp} aria-label="Component">
-        <option value="all">all components</option>
+      <select id="log-comp" bind:value={comp} aria-label={t("Component")}>
+        <option value="all">{t("all components")}</option>
         {#each comps as c (c)}<option>{c}</option>{/each}
       </select>
-      <select id="log-level" bind:value={level} aria-label="Level">
-        <option value="all">all levels</option>
-        <option value="warn">warnings and errors</option>
+      <select id="log-level" bind:value={level} aria-label={t("Level")}>
+        <option value="all">{t("all levels")}</option>
+        <option value="warn">{t("warnings and errors")}</option>
       </select>
     {/if}
-    <label class="check small"><input type="checkbox" id="log-follow" bind:checked={follow} disabled={source === "pc"} /> follow</label>
-    <button onclick={load}>Reload</button>
+    <label class="check small"><input type="checkbox" id="log-follow" bind:checked={follow} disabled={source === "pc"} /> {t("follow")}</label>
+    <button onclick={load}>{t("Reload")}</button>
   </div>
-  <pre class="log">{shown.join("\n") || "(empty)"}</pre>
+  <pre class="log">{shown.join("\n") || t("(empty)")}</pre>
   <div class="row">
     <ReportButtons />
-    <a class="small" href={resolve("/app/diagnostics")}>Diagnostics</a>
-    <span class="small muted">The report has the status, the goggles' logs and this computer's log in full (all components and levels, not just what is shown here); it contains no serial numbers.</span>
+    <a class="small" href={resolve("/app/diagnostics")}>{t("Diagnostics")}</a>
+    <span class="small muted">{t("The report has the status, the goggles' logs and this computer's log in full (all components and levels, not just what is shown here); it contains no serial numbers.")}</span>
   </div>
 </div>

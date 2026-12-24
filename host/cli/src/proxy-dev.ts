@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 import { resolve } from "node:path";
 import type { Plugin } from "vite";
 import { serveProxy, type RunningProxy } from "../../proxy/src/server.ts";
@@ -12,7 +13,7 @@ export function modProxy(): Plugin {
       if (process.env.TG_MOD_PROXY_LOCAL !== "1") return;
       const port = Number(process.env.TG_MOD_PROXY_PORT ?? "8787");
       if (!Number.isInteger(port) || port < 0 || port > 65535)
-        throw new Error("invalid TG_MOD_PROXY_PORT");
+        throw new Error(t("invalid TG_MOD_PROXY_PORT"));
       const dir = process.env.TG_MOD_PROXY_DIR;
       const configFile = process.env.TG_MOD_PROXY_CONFIG;
       const listen = server.listen.bind(server);
@@ -24,7 +25,7 @@ export function modProxy(): Plugin {
             ...(dir ? { dir: resolve(dir) } : {}),
             ...(configFile ? { configFile: resolve(configFile) } : {}),
           });
-          process.stderr.write(`mod proxy at ${running.url}/repos\n`);
+          process.stderr.write(t("mod proxy at {url}/repos\n", { url: running.url }));
         }
         server.config.env.VITE_TG_MOD_PROXY = running.url;
         const proxy = running;

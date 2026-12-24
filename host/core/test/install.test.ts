@@ -112,8 +112,9 @@ async function link(dev: FakeGoggles): Promise<LinkGoggles> {
 
 interface Fake { dev: FakeGoggles; root: string; g: LinkGoggles; opts: (extra?: Partial<InstallOpts>) => InstallOpts }
 
-async function goggles(): Promise<Fake> {
+async function goggles(env: NodeJS.ProcessEnv = {}): Promise<Fake> {
   const dev = stock();
+  dev.env = env;
   const f: Fake = {
     dev, root: dev.root, g: await link(dev),
     // the link in use follows reconnects, as tg and the app keep it
@@ -691,7 +692,8 @@ test("the mods count as running at the loader's early report; settle still waits
 });
 
 test("a start that looks fine early but never gets healthy is still rolled back", async () => {
-  const f = await goggles();
+  // A longer check than the fake UI's second: a slow host still sees the early report first.
+  const f = await goggles({ TG_TEST_HEALTH_MS: "4000" });
   const first = await install(f.g, await bundle("0.1.0"), { mods: [], bootStart: false }, f.opts());
   writeFileSync(join(f.root, "ui.mode"), "late-crash");
   let early = false;

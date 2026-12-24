@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 // How tinkerglass is installed, started and removed on the connected goggles. The two layouts differ
 // in that, so each has a backend, picked here once from the firmware contract:
 //   versioned (Goggles 3)  install.ts: requests of the control protocol; tgd swaps
@@ -69,5 +70,5 @@ export const backendOf = (fw: FirmwareInfo | null | undefined): Backend =>
 
 /** Throws, naming the goggles, when they do not have what a command is about. */
 export function requirePart(fw: FirmwareInfo | null | undefined, part: keyof BackendParts, what: string): void {
-  if (!backendOf(fw)[part]) throw new Error(`${what} is not available on the ${platformName(fw?.platform ?? "")}`);
+  if (!backendOf(fw)[part]) throw new Error(t("{what} is not available on the {value}", { what: what, value: platformName(fw?.platform ?? "") }));
 }

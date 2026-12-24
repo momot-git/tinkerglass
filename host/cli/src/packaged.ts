@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 // What the installed npm package (`npm i -g tinkerglass`) carries: the site of its own version, and in it the
 // device bundle of that version (the site embeds the plain bundle; host/release/pack-npm.mjs).
 import { existsSync, readFileSync } from "node:fs";
@@ -9,7 +10,7 @@ export const embeddedSite = (root: string) => join(root, "site");
 /** The device bundle the package carries for these goggles (pack-npm.mjs made its version the package's). */
 export async function embeddedBundle(root: string, platform: string): Promise<Bundle> {
   const file = join(embeddedSite(root), "bundle", bundleFileName(platform));
-  if (!existsSync(file)) throw new Error(`this tinkerglass package has no bundle for ${platform} (${file} is missing): reinstall it with npm i -g tinkerglass`);
+  if (!existsSync(file)) throw new Error(t("this tinkerglass package has no bundle for {platform} ({file} is missing): reinstall it with npm i -g tinkerglass", { platform: platform, file: file }));
   const bundle = await readBundle(new Uint8Array(readFileSync(file)), "official");
   requireBundleFor(bundle, platform);
   return bundle;

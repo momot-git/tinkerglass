@@ -1,3 +1,4 @@
+import { t } from "../../core/src/i18n.ts";
 // CLI control link over USB, on the lowest free link interface (as every host).
 // Uses koffi + WinUSB on Windows (per-interface, avoiding libusb's whole-device open) and
 // node-usb's WebUSB layer on Linux/macOS. Any failure returns null so the caller falls back to ADB.
@@ -91,7 +92,7 @@ export async function openCliGoggles(deps: FallbackDeps): Promise<{ g: LinkGoggl
       const nid = await bootId(n);
       if (nid !== id) {
         await n.link.close().catch(() => {});
-        throw new Error("the goggles that answered after the reconnect are not the ones connected at the start");
+        throw new Error(t("the goggles that answered after the reconnect are not the ones connected at the start"));
       }
     }
     return n;

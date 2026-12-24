@@ -1,3 +1,5 @@
+import { t } from "./text.ts";
+
 type Pending = {
   bytes: Uint8Array;
   video: boolean;
@@ -31,12 +33,12 @@ export class StreamWriter {
 
   control(bytes: Uint8Array): Promise<void> {
     if (this.queue.filter((item) => !item.video).length >= 16)
-      return Promise.reject(new Error("video USB control queue full"));
+      return Promise.reject(new Error(t("video USB control queue full")));
     return this.enqueue(bytes, false);
   }
 
   private enqueue(bytes: Uint8Array, video: boolean): Promise<void> {
-    if (this.closed) return Promise.reject(new Error("video USB writer closed"));
+    if (this.closed) return Promise.reject(new Error(t("video USB writer closed")));
     if (this.failed) return Promise.reject(this.failure);
     if (video) this.videoCount++;
     const result = new Promise<void>((resolve, reject) => {
