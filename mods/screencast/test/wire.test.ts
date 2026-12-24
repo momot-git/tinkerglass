@@ -50,9 +50,17 @@ test("nothing passes before the session's INFO", () => {
   assert.deepEqual(feed(r, cat(info(4), frame(0, [1])), 4), []);
 });
 
-test("a corrupt length after the INFO is an error, not a wait for 4 GB", () => {
-  const r = new Reader(9);
-  assert.throws(() => r.push(cat(info(9), Uint8Array.of(0xff, 0xff, 0xff, 0xff, 70, 82, 65, 77))), /bogus record length/);
+test("a lost run of bytes is skipped to the next record, at any split", () => {
+  const now = cat(info(9), Uint8Array.of(0xff, 0xff, 0xff, 0xff, 70, 82, 65, 77), frame(0, [1, 2]), frame(1, [3]));
+  for (const size of [1, 3, 8, 32, now.length]) {
+    const r = new Reader(9);
+    const got = feed(r, now, size);
+    assert.deepEqual(got.map((m) => m.type), ["info", "frame", "frame"], `split ${size}`);
+    const f0 = got[1], f1 = got[2];
+    assert.ok(f0.type === "frame" && f0.seq === 0 && [...f0.data].join() === "1,2", `split ${size}`);
+    assert.ok(f1.type === "frame" && f1.seq === 1 && [...f1.data].join() === "3", `split ${size}`);
+    assert.ok(r.resynced > 0, `split ${size}`);
+  }
 });
 
 test("the drone source asks for NV12 and takes a size and a rate", () => {

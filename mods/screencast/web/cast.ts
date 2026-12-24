@@ -132,6 +132,7 @@ export async function startCast(o: CastOptions): Promise<Cast> {
   const reader = new Reader(nonce);
   let info: Info | null = null;
   let running = true, failed = false;
+  let resyncSeen = 0;
   const ended = signal<string>();
   const gotInfo = signal<Info>();
   const gotFrame = signal<void>();
@@ -169,7 +170,12 @@ export async function startCast(o: CastOptions): Promise<Cast> {
         if (!running) break;              // stop() ran while the read was pending: nothing more reaches the caller
         heard = performance.now();
         h.rx(chunk.length);
-        for (const m of reader.push(chunk)) {
+        const records = reader.push(chunk);
+        if (reader.resynced > resyncSeen) {
+          o.onLog?.(`skipped ${reader.resynced - resyncSeen} bytes after a lost stream chunk`);
+          resyncSeen = reader.resynced;
+        }
+        for (const m of records) {
           if (!running) break;
           if (m.type === "info") { info = m.info; h.start(m.info); gotInfo.resolve(m.info); }
           else if (m.type === "frame" && info) {

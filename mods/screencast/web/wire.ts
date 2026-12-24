@@ -74,10 +74,26 @@ export const quit = () => record("QUIT", new Uint8Array(0));
 /** A random session nonce for hello(); the Reader keeps only what answers it. */
 export const newNonce = () => crypto.getRandomValues(new Uint32Array(1))[0] || 1;
 
+/** Whether a header could be a record this version understands; a lost USB frame can put
+ *  arbitrary bytes in front of the next record, so resync only stops at a plausible header. */
+function plausible(tag: string, n: number): boolean {
+  if (n < 4 || n > MAX_RECORD) return false;
+  const body = n - 4;
+  if (tag === "INFO") return body >= INFO_BODY;
+  if (tag === "FRAM") return body >= 12;
+  if (tag === "PONG") return body >= 16;
+  if (tag === "STAT") return body >= STAT_BODY;
+  return tag === "DONE";
+}
+
 /** The bridge's records, starting at the INFO that answers this session's HELO. Bytes before it
- *  (left in the endpoints by an earlier session) are skipped and counted. */
+ *  (left in the endpoints by an earlier session) are skipped and counted. After a USB transfer
+ *  error drops part of the stream, missing bytes can put a record out of alignment; the Reader
+ *  drops bytes until the next plausible record header instead of failing the whole cast. */
 export class Reader {
   skipped = 0;
+  /** bytes dropped while looking for the next record header after the stream lost sync */
+  resynced = 0;
   private chunks: Uint8Array[] = [];
   private size = 0;
   private synced = false;
@@ -135,6 +151,31 @@ export class Reader {
     return false;
   }
 
+  /** Drop from the current (broken) header to the next plausible record header, or wait for
+   *  more bytes if the next header is still split. The caller's header is at offset 0. */
+  private resync(): boolean {
+    if (!this.size) return false;
+    const all = this.take(this.size);
+    const dv = new DataView(all.buffer, all.byteOffset, all.byteLength);
+    let found = -1;
+    for (let i = 1; i + 8 <= all.length; i++) {
+      const n = dv.getUint32(i);
+      const tag = String.fromCharCode(all[i + 4], all[i + 5], all[i + 6], all[i + 7]);
+      if (plausible(tag, n)) { found = i; break; }
+    }
+    if (found < 0) {
+      const keep = Math.min(all.length, 7);              // a header split across chunks
+      this.resynced += all.length - keep;
+      this.chunks = [all.subarray(all.length - keep)];
+      this.size = keep;
+      return false;
+    }
+    this.resynced += found;
+    this.chunks = [all.subarray(found)];
+    this.size = all.length - found;
+    return true;
+  }
+
   push(chunk: Uint8Array): Incoming[] {
     if (chunk.length) { this.chunks.push(chunk); this.size += chunk.length; }
     if (!this.synced && !(this.synced = this.sync())) return [];
@@ -142,9 +183,13 @@ export class Reader {
     while (this.size >= 8) {
       const head = this.take(8);
       const n = new DataView(head.buffer, head.byteOffset).getUint32(0);
-      if (n < 4 || n > MAX_RECORD) throw new Error(`bogus record length ${n}`);
-      if (this.size < n - 4) { this.chunks.unshift(head); this.size += 8; break; }
       const tag = String.fromCharCode(head[4], head[5], head[6], head[7]);
+      if (!plausible(tag, n)) {
+        this.chunks.unshift(head); this.size += 8;
+        if (!this.resync()) break;
+        continue;
+      }
+      if (this.size < n - 4) { this.chunks.unshift(head); this.size += 8; break; }
       const body = this.take(n - 4);
       const dv = new DataView(body.buffer, body.byteOffset, body.length);
       if (tag === "INFO" && body.length >= INFO_BODY) {
