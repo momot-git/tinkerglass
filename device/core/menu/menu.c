@@ -446,8 +446,10 @@ static void inject(void *self, void *menudata, int add_stock, int main_menu) {
         if (tmpl[4]) memcpy(s->act_data, (void *)tmpl[4], 64);
         ((unsigned long *)s->act_data)[4] = (unsigned long)s;
         ((unsigned long *)s->act_data)[5] = (unsigned long)on_tap;
-        void *name = g_new_str(tgc_tr(s->label));      /* EW GC frees them; translated at draw so a language switch shows at once */
-        void *sub = s->subtitle[0] ? g_new_str(tgc_tr(s->subtitle)) : NULL;
+        /* DJI's More menu draws with DJI's own font, which has no CJK glyphs: never translate
+         * these strings here; our console translates its own text with its own font. */
+        void *name = g_new_str(s->label);
+        void *sub = s->subtitle[0] ? g_new_str(s->subtitle) : NULL;
         if (sub) ((unsigned long *)s->act_data)[6] = (unsigned long)sub;
         int w = 0, h = 0;
         int loaded = s->icon[0] && load_icon(s->icon, &w, &h);
