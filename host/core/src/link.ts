@@ -968,6 +968,7 @@ async function claim(dev: USBDevice, iface: USBInterface): Promise<UsbInterface>
   }
   const packetSize = epOut.packetSize || 512;
   let closing: Promise<void> | undefined;
+  let closedByUs = false;
   return {
     interfaceNumber: iface.interfaceNumber,
     packetSize,
@@ -977,11 +978,23 @@ async function claim(dev: USBDevice, iface: USBInterface): Promise<UsbInterface>
       if (data.length % packetSize === 0) await dev.transferOut(epOut.endpointNumber, new Uint8Array(0));
     },
     async recv() {
-      const r = await dev.transferIn(epIn.endpointNumber, RECV_MAX);
-      if (r.status !== "ok") throw new LinkError(tr("USB read: {status}", { status: r.status }));
-      return r.data ? new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength) : new Uint8Array(0);
+      for (let attempt = 0;; attempt++) {
+        try {
+          const r = await dev.transferIn(epIn.endpointNumber, RECV_MAX);
+          if (r.status !== "ok") throw new LinkError(tr("USB read: {status}", { status: r.status }));
+          return r.data ? new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength) : new Uint8Array(0);
+        } catch (e) {
+          // A sustained stream can get a spurious transfer error on Windows (Chrome/Edge
+          // WebUSB). Clear the endpoint halt and keep reading: dropping the link here would
+          // also drop a running Screen Cast stream and stop the bridge after its 2 s stall limit.
+          if (closedByUs || attempt >= 5) throw e;
+          try { await dev.clearHalt("in", epIn.endpointNumber); } catch { throw e; }
+          await new Promise((r) => setTimeout(r, 50));
+        }
+      }
     },
     close() {
+      closedByUs = true;
       // one promise: a caller that closed the device first waits for this very release to settle
       return closing ??= (async () => {
         try { await dev.releaseInterface(iface.interfaceNumber); } catch { /* already gone */ }
