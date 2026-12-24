@@ -37,7 +37,9 @@
     !!((installed?.release?.panel?.stored && installed.release.panel) || installed?.local?.meta.panel));
   const panelDeclared = $derived(!!(installed?.release?.panel || installed?.local?.meta.panel || manifest?.web?.panel));
   const loadingPanel = $derived(!snapshot && !!manifest?.web?.panel);
-  const legacyPanel = $derived(!!snapshot && !!installed && !installed.release && !installed.local && !!panel && !panelError);
+  // A bundled/local mod has no packaged panel: fall back to the first-party panel compiled into
+  // the site whenever the installed mod did not ship one (Screen Cast, Network in the full bundle).
+  const legacyPanel = $derived(!!snapshot && !!installed && !hasPanel && !!panel && !panelError);
   $effect(() => { void snapshot?.dir; void snapshot?.ram; void version; panelError = ""; });
   const source = $derived(installed?.release ? modSource(installed.release.identity.source) : undefined);
   const fields = $derived(
