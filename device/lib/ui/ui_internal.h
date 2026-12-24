@@ -12,8 +12,9 @@
 
 typedef struct {
     uint8_t *blob;
-    size_t size;
-    int line_h, count;
+    uint8_t *data_alloc;
+    size_t size, data_size;
+    int line_h, count, compact;
     const uint8_t *table, *data;
 } ui_font;
 

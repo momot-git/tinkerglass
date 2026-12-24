@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "ui_internal.h"
+#include "inflate.h"
 
 /* ---- palette (the app's dark theme) ------------------------------------ */
 static const tg_palette ORIGINAL = { .color = {
@@ -88,13 +89,53 @@ static int load_font(ui_font *f, const char *path) {
     if (!b || fread(b, 1, (size_t)n, fp) != (size_t)n) { fclose(fp); free(b); return -1; }
     fclose(fp);
     int count = b[10] | b[11] << 8;
-    if (memcmp(b, "TGF1", 4) || count > (n - 16) / 20) { free(b); return -1; }
+    int tgf2 = !memcmp(b, "TGF2", 4);
+    size_t entry = tgf2 ? 7 : 20, start = tgf2 ? 20 : 16;
+    if ((tgf2 ? n < 20 : memcmp(b, "TGF1", 4)) || count > (n - (long)start) / (long)entry) { free(b); return -1; }
     f->blob = b;
     f->size = (size_t)n;
     f->line_h = b[6] | b[7] << 8;
     f->count = count;
-    f->table = b + 16;
-    f->data = f->table + count * 20;
+    f->table = b + start;
+    f->compact = tgf2;
+    if (!tgf2) {
+        f->data_alloc = NULL;
+        f->data = f->table + count * 20;
+        f->data_size = (size_t)n - (size_t)(f->data - b);
+        return 0;
+    }
+    const uint8_t *comp = f->table + count * 7;
+    size_t comp_len = (size_t)n - (size_t)(comp - b);
+    uint32_t raw_len = b[12] | b[13] << 8 | b[14] << 16 | (uint32_t)b[15] << 24;
+    int bits = b[16];
+    if ((bits != 1 && bits != 2) || !raw_len || raw_len > (2u << 20) || !comp_len) { free(b); return -1; }
+    uint8_t *raw = malloc(raw_len), *expanded = NULL;
+    if (!raw || tg_ui_inflate(comp, comp_len, raw, raw_len) < 0) { free(raw); free(b); return -1; }
+    size_t data_size = 0;
+    for (int i = 0; i < count; i++) {
+        const uint8_t *e = f->table + (size_t)i * 7;
+        size_t px = (size_t)e[2] * e[3];
+        if (px > (8u << 20) - data_size) { free(raw); free(b); return -1; }
+        data_size += px;
+    }
+    if (!data_size || !(expanded = malloc(data_size))) { free(raw); free(b); return -1; }
+    size_t rp = 0, off = 0;
+    for (int i = 0; i < count; i++) {
+        const uint8_t *e = f->table + (size_t)i * 7;
+        size_t px = (size_t)e[2] * e[3], bytes = bits == 1 ? (px + 7) / 8 : (px + 3) / 4;
+        if (rp + bytes > raw_len) { free(raw); free(expanded); free(b); return -1; }
+        for (size_t p = 0; p < px; p++)
+            expanded[off + p] = bits == 1
+                ? (uint8_t)(((raw[rp + (p >> 3)] >> (p & 7)) & 1) * 255)
+                : (uint8_t)(((raw[rp + (p >> 2)] >> ((p & 3) * 2)) & 3) * 85);
+        rp += bytes;
+        off += px;
+    }
+    free(raw);
+    if (rp != raw_len) { free(expanded); free(b); return -1; }
+    f->data_alloc = expanded;
+    f->data = expanded;
+    f->data_size = data_size;
     return 0;
 }
 
@@ -108,25 +149,41 @@ int ui_fonts_load(tg_ui *ui, const char *dir) {
 }
 
 void ui_fonts_free(tg_ui *ui) {
-    for (int i = 0; i < TG_FONT_COUNT; i++) { free(ui->font[i].blob); ui->font[i].blob = NULL; }
+    for (int i = 0; i < TG_FONT_COUNT; i++) {
+        free(ui->font[i].blob); ui->font[i].blob = NULL;
+        free(ui->font[i].data_alloc); ui->font[i].data_alloc = NULL;
+    }
 }
 
 typedef struct { uint16_t w, h; int16_t xo, yo; uint16_t adv; uint32_t off; } glyph_t;
 
 static int glyph(const ui_font *f, uint32_t cp, glyph_t *g) {
     for (int pass = 0; pass < 2; pass++) {
+        size_t off = 0;
         for (int i = 0; i < f->count; i++) {
-            const uint8_t *e = f->table + (size_t)i * 20;
-            uint32_t c = e[0] | e[1] << 8 | e[2] << 16 | (uint32_t)e[3] << 24;
-            if (c != cp) continue;
-            g->w = (uint16_t)(e[4] | e[5] << 8);
-            g->h = (uint16_t)(e[6] | e[7] << 8);
-            g->xo = (int16_t)(e[8] | e[9] << 8);
-            g->yo = (int16_t)(e[10] | e[11] << 8);
-            g->adv = (uint16_t)(e[12] | e[13] << 8);
-            g->off = e[16] | e[17] << 8 | e[18] << 16 | (uint32_t)e[19] << 24;
-            size_t size = f->size - (size_t)(f->data - f->blob);
-            if (g->off > size || (size_t)g->w * g->h > size - g->off) return -1;
+            const uint8_t *e;
+            uint32_t c;
+            if (f->compact) {
+                e = f->table + (size_t)i * 7;
+                c = e[0] | e[1] << 8;
+                g->w = e[2];
+                g->h = e[3];
+                g->xo = (int8_t)e[4];
+                g->yo = (int8_t)e[5];
+                g->adv = e[6];
+                g->off = (uint32_t)off;
+            } else {
+                e = f->table + (size_t)i * 20;
+                c = e[0] | e[1] << 8 | e[2] << 16 | (uint32_t)e[3] << 24;
+                g->w = (uint16_t)(e[4] | e[5] << 8);
+                g->h = (uint16_t)(e[6] | e[7] << 8);
+                g->xo = (int16_t)(e[8] | e[9] << 8);
+                g->yo = (int16_t)(e[10] | e[11] << 8);
+                g->adv = (uint16_t)(e[12] | e[13] << 8);
+                g->off = e[16] | e[17] << 8 | e[18] << 16 | (uint32_t)e[19] << 24;
+            }
+            if (c != cp) { off += (size_t)g->w * g->h; continue; }
+            if (g->off > f->data_size || (size_t)g->w * g->h > f->data_size - g->off) return -1;
             return 0;
         }
         cp = '?';

@@ -837,8 +837,8 @@ int tgc_cfg_set(const char *mod, int count, const char *const *keys, const char 
  * The language is the core.settings "language" value, read straight from its config file (the
  * generic config API would parse the whole schema for every UI label). Cached and rechecked
  * with stat() at most once a second, so a process that outlives the settings app picks the
- * change up without a syscall per redrawn label. */
-#include "tgc_i18n.inc"
+ * change up without a syscall per redrawn label. The English/Chinese pairs live in one file in
+ * the installed version, shared by every process instead of duplicated in each binary. */
 
 static int g_i18n_lang = -1;
 static int g_i18n_stat;
@@ -890,10 +890,61 @@ int tgc_lang(void) {
     return lang;
 }
 
+static char *g_i18n_pairs;   /* "en\0zh\0..." loaded once; the returned strings stay valid */
+static int g_i18n_loaded;
+
+static void i18n_load(void) {
+    if (g_i18n_loaded) return;
+    g_i18n_loaded = 1;
+    char p[TGC_PATH_MAX];
+    tgc_join(p, sizeof p, tgc_current_dir(), TG_FILE_I18N);
+    struct stat st;
+    if (stat(p, &st) != 0 || st.st_size <= 0 || st.st_size > (64 << 10)) return;
+    char *b = malloc((size_t)st.st_size + 1);
+    if (!b) return;
+    long n = tgc_read(p, b, (size_t)st.st_size + 1);
+    if (n <= 0) { free(b); return; }
+    b[n] = 0;
+    char *d = b;
+    int pairs = 0;
+    for (char *line = b; *line;) {
+        char *next = strchr(line, '\n');
+        if (next) *next = 0;
+        size_t l = strlen(line);
+        if (l && line[l - 1] == '\r') line[l - 1] = 0;
+        if (*line && *line != '#') {
+            char *tab = strchr(line, '\t');
+            if (tab) {
+                *tab = 0;
+                size_t e = strlen(line) + 1;
+                memmove(d, line, e);
+                d += e;
+                size_t z = strlen(tab + 1) + 1;
+                memmove(d, tab + 1, z);
+                d += z;
+                pairs++;
+            }
+        }
+        if (!next) break;
+        line = next + 1;
+    }
+    *d = 0;
+    if (pairs) g_i18n_pairs = b;
+    else free(b);
+}
+
 static const char *tr_raw(const char *key) {
     if (tgc_lang() != TGC_LANG_ZH) return key;
-    for (size_t i = 0; i < sizeof tgc_i18n_table / sizeof tgc_i18n_table[0]; i++)
-        if (!strcmp(tgc_i18n_table[i].en, key)) return tgc_i18n_table[i].zh;
+    i18n_load();
+    for (const char *p = g_i18n_pairs; p && *p;) {
+        const char *en = p;
+        size_t e = strlen(en);
+        p += e + 1;
+        const char *zh = p;
+        size_t z = strlen(zh);
+        p += z + 1;
+        if (!strcmp(en, key)) return zh;
+    }
     return key;
 }
 

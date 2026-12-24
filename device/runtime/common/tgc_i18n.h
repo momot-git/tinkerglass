@@ -1,9 +1,10 @@
 /*
  * tgc i18n — tiny table-driven UI translation for the goggles. SPDX-License-Identifier: AGPL-3.0-or-later
  *
- * No locale library, no dynamic memory: the English source text is the key, and the table in
- * tgc_i18n.inc maps it to Chinese. With the language at "en" (the default) or for a key not in the
- * table, the key itself is returned, so existing behaviour and protocols are unchanged.
+ * No locale library: the English source text is the key, and the installed version's i18n file
+ * (generated from tgc_i18n.txt) maps it to Chinese. With the language at "en" (the default) or for
+ * a key not in the table, the key itself is returned, so existing behaviour and protocols are
+ * unchanged.
  */
 #ifndef TGC_I18N_H
 #define TGC_I18N_H

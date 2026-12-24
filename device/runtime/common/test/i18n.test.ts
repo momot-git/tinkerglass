@@ -2,7 +2,7 @@
 // fallback for unknown keys, and the table's templates format without dropping arguments.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { linuxC } from "../../../../host/testing.ts";
@@ -18,6 +18,8 @@ before(() => {
     "-I", join(root, "device/sdk"), "-I", join(root, "device/runtime/common"),
     "-o", driver, join(root, "device/runtime/common/test/i18n.c"), join(root, "device/runtime/common/tgc.c")]);
   mkdirSync(join(tmp, "data/tinkerglass/config"), { recursive: true });
+  mkdirSync(join(tmp, "vendor/tinkerglass/current"), { recursive: true });
+  copyFileSync(join(root, "device/runtime/common/tgc_i18n.txt"), join(tmp, "vendor/tinkerglass/current/i18n"));
 });
 after(() => rmSync(tmp, { recursive: true, force: true }));
 

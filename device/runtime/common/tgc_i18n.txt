@@ -1,0 +1,326 @@
+# English<TAB>Chinese UI strings, one pair per line (device/runtime/common/tgc_i18n.h).
+Home	主页
+Mods	模组
+Logs	日志
+System	系统
+Info	信息
+Status	状态
+STATUS	状态
+RECENT ERRORS	最近错误
+No mod reports a status	没有模组上报状态
+No errors in the log	日志中没有错误
+No mods	没有模组
+No lines	没有日志
+On	开
+Off	关
+on	开
+off	关
+ON	开
+OFF	关
+a PC or phone	电脑或手机
+a device	设备
+watching	观看中
+%d more mod%s	还有 %d 个模组
+DEVICES & VIEWERS  ·  %d device%s  ·  %d watching%s	设备与观看者  ·  %d 台设备  ·  %d 个观看中
+  ·  +%d more	  ·  还有 %d 个
+BACK  categories	返回  分类
+BACK  apply & leave	返回  应用并退出
+BACK  mods	返回  模组
+OK  switch	OK  切换
+OK  run	OK  运行
+OK  open	OK  打开
+After applying	应用后
+Starting…	启动中…
+Stopping…	停止中…
+Not applied	未应用
+Applied	已应用
+Not saved	未保存
+Not started	未启动
+Runs after applying	应用后运行
+Not powered off	未关机
+Not rebooted	未重启
+Off at power-on, not stopped	开机时关闭，但未停止
+Not turned off	未关闭
+Not stopped	未停止
+edited	已修改
+live	即时
+SET IN THE WEB APP	在网页应用中设置
+Apply changes	应用更改
+No unsaved changes	没有未保存的更改
+Version	版本
+Uptime	运行时间
+RAM	内存
+RF	射频
+Battery	电池
+Fan	风扇
+Data	数据
+Vendor	厂商
+SYSTEM	系统
+TEMPERATURE AND FAN	温度与风扇
+STORAGE	存储
+Release	正式版
+Dev build	开发版
+Build	构建
+Unknown	未知
+Under a minute	不到一分钟
+Since the goggles started	自护目镜启动以来
+%ldd %ldh %ldm	%ldd 天 %ldh 小时 %ldm 分
+%ldh %ldm	%ldh 小时 %ldm 分
+%ldm	%ld 分
+%d%% busy	占用 %d%%
+Measuring…	测量中…
+Load %.1f, %.1f, %.1f	负载 %.1f, %.1f, %.1f
+ free	 可用
+%s of %s used	已使用 %s，共 %s
+%d sensor%s, %d–%d °C	%d 个传感器，%d–%d °C
+%d%% charged%s	%d%% 电量%s
+  ·  charging	  ·  充电中
+Radio	射频
+%d rpm	%d 转/分
+Set to %d%%	设定为 %d%%
+not set	未设置
+the default	默认值
+set	已设置
+All logs	所有日志
+All levels	所有级别
+Warnings + errors	警告和错误
+Errors	错误
+All mods	所有模组
+Log	日志
+Level	级别
+Mod	模组
+Error	错误
+Warning	警告
+Reboot	重启
+Power off	关机
+Stop until reboot	停止至重启
+Turn off permanently	永久关闭
+Reboot the goggles?	重启护目镜？
+The mods start again after the reboot.	重启后模组会再次启动。
+Reboot now	立即重启
+Power off the goggles?	关闭护目镜？
+The goggles turn off until you press the power button.	护目镜将关闭，直到你按下电源键。
+Power off now	立即关机
+Stop tinkerglass?	停止 tinkerglass？
+The mods stop now and start again after the next reboot. Settings stay.	模组会立即停止，并在下次重启后再次启动。设置会保留。
+Stop	停止
+Turn off tinkerglass?	永久关闭 tinkerglass？
+It stays off after reboots, until you turn it on from the PC.	重启后仍保持关闭，直到你从电脑上重新开启。
+Turn off	关闭
+Cancel	取消
+Rebooting…	重启中…
+Powering off…	关机中…
+Stopping mods…	正在停止模组…
+Turning off…	正在关闭…
+Applying…	应用中…
+The switch that keeps tinkerglass off at power-on could not be set.	无法设置开机保持 tinkerglass 关闭的开关。
+Settings	设置
+Display	显示
+Hub	硬件共享
+Menu	菜单
+Link	连接
+Network	网络
+Screen Cast	投屏
+PC Display	PC 显示
+Analog FPV	模拟图传
+Analog quick bar	模拟快捷栏
+Background	背景
+Crash Test	崩溃测试
+Template	模板
+OSD Fonts	OSD 字体
+Sounds	声音
+Aircraft List	机型列表
+Analog	模拟
+Cast	投屏
+Idle	空闲
+Not loaded	未加载
+The installed mods: their switches, settings, status and logs	已安装的模组：它们的开关、设置、状态与日志
+Tune the analog radio, search the band	调谐模拟图传，搜索频段
+Band and channel at the foot of the picture	画面底部的频段与频道
+Hotspot or joined network, as Mode picks	按“模式”选择热点或加入的网络
+Use the goggles as a PC monitor	将护目镜用作电脑显示器
+Stream to a PC over USB or the network (see Network)	通过 USB 或网络推流到电脑（见“网络”）
+In Select Aircraft, pick ANALOG	在“选择飞行器”中选择 ANALOG
+Mode picks the hotspot or a network to join	由“模式”选择热点或要加入的网络
+connect over USB	通过 USB 连接
+Switch it on to stream to a PC	开启后推流到电脑
+Start it from the web app	从网页应用启动
+Writes a log line	写入一行日志
+Language	语言
+Status icons	状态图标
+Double tap opens Real View	双击打开 Real View
+Joystick left opens tinkerglass	摇杆向左打开 tinkerglass
+Bandwidth	带宽
+Antennas	天线
+Picture shape	画面比例
+Reception HUD	接收 HUD
+HUD position	HUD 位置
+HUD size	HUD 大小
+Click filter	点击滤波
+Channel filter	信道滤波
+Steady black level	稳定黑电平
+Sync flywheel	同步飞轮
+Hold lost lines	保持丢失行
+Temporal filter	时域滤波
+Search on open	打开时搜索
+CP offload	CP 卸载
+Misbehaviour	故障行为
+Mode	模式
+Network name	网络名称
+Network password	网络密码
+Hotspot name	热点名称
+Hotspot password	热点密码
+5 GHz hotspot	5 GHz 热点
+2.4 GHz channel	2.4 GHz 信道
+5 GHz channel	5 GHz 信道
+Join band	加入频段
+Hotspot country	热点国家
+Overlay typeface	叠加字体
+Overlay symbols	叠加符号
+Goggles OSD typeface	护目镜 OSD 字体
+Stream port	推流端口
+Answer discovery	响应发现
+Discovery port	发现端口
+Melody / Mute	旋律 / 静音
+Buzzer volume	蜂鸣器音量
+Apply to all sounds	应用到所有声音
+Log opens of UI pictures	记录 UI 图片的打开
+en	English
+zh	中文
+all	全部
+active	活跃
+default	默认
+auto	自动
+uploaded	已上传
+dji	DJI
+inav	INAV
+betaflight	Betaflight
+clarity	Clarity
+bold	粗体
+digital	数字
+large	大
+vision	视野
+atkinson	Atkinson
+Original	原声
+Soft click	轻柔点击
+Chime	钟声
+Bubble	气泡
+Wood	木质
+Tick	滴答
+Aurora	极光
+Stars	星空
+Contours	等高线
+My picture	我的图片
+DJI picture	DJI 图片
+none	无
+init	初始化
+fail	失败
+later	延后
+hang	卡死
+hotspot	热点
+join	加入
+both	两者
+5low	5 GHz 低频
+24	2.4 GHz
+Native 2x	原生 2x
+Best one	最佳一个
+Two combined	两个合并
+All four	全部四个
+Center	居中
+Right	右
+Left	左
+Top	顶部
+Middle	中部
+Bottom	底部
+Small	小
+Medium	中
+Large	大
+Extra large	超大
+Phase impulses	相位脉冲
+Single samples	单采样
+No channel yet	暂无频道
+O4 armed	O4 飞行中
+Failed	失败
+Back to O4	返回 O4
+Starting	启动中
+Searching	搜索中
+Search	搜索
+Search again	重新搜索
+Common bands	常用频段
+All channels	全部频道
+Pick a channel	选择频道
+Pick	选择
+Search done	搜索完成
+Paused	已暂停
+No video	无画面
+Stopping	停止中
+SEARCH	搜索
+BAND	频段
+CHANNEL	频道
+FREQUENCY	频率
+OK TO TUNE	OK 调谐
+SIGNAL	信号
+SIGNAL · %s	信号 · %s
+Scan	扫描
+OK?	确认?
+Armed	已解锁
+Range	超出范围
+CHANNELS	频道
+No video found	未找到视频
+Not in the last search	不在上次搜索中
+on air	正在播出
+last	上次
+Channel	频道
+Analog channels	模拟频道
+BACK  stop	返回  停止
+BACK  close	返回  关闭
+Refused: O4 armed	已拒绝：O4 飞行中
+On air: OK again	正在播出：再按 OK
+Not sent	未发送
+Tuned, not saved	已调谐，未保存
+Radio not restored	电台未恢复
+No video signal on %.*s (%d MHz). Check the video transmitter or select another channel in More > tinkerglass > Mods > Analog FPV	%.*s（%d MHz）上没有视频信号。请检查图传发射机，或在 更多 > tinkerglass > 模组 > Analog FPV 中选择其他频道
+Could not start	无法启动
+Not connected	未连接
+Hotspot	热点
+Joined	已加入
+DJI's Wi-Fi is on	DJI 的 Wi-Fi 已开启
+Check the settings	检查设置
+Set the network name and password in the web app	在网页应用中设置网络名称和密码
+Turn the goggles' own Wi-Fi off first; nothing was touched	请先关闭护目镜自带的 Wi-Fi；未做任何更改
+cannot reserve the network state	无法保留网络状态
+cannot write the network state	无法写入网络状态
+Starting the hotspot…	正在启动热点…
+Joining…	正在加入…
+Serving a PC	正在为电脑服务
+Ready, no PC connected	就绪，未连接电脑
+Ready	就绪
+Waiting for a PC	等待电脑
+Waiting for a viewer on %s:%d	等待观看者连接 %s:%d
+Opening the network listener	正在打开网络监听
+Offering the link stream	正在提供链路流
+Casting	投屏中
+1 watching	1 个观看中
+%d watching	%d 个观看中
+Band and channel	频段与频道
+Stops the picture	会中断画面
+%s  ·  %d s	%s  ·  %d 秒
+%s  ·  about 13 s	%s  ·  约 13 秒
+%s  ·  %d dBm	%s  ·  %d dBm
+Video	有画面
+%d more  ·  no video	另有 %d 个  ·  无画面
+%d with video  ·  %d found	%d 个有画面  ·  共找到 %d 个
+Connecting to Analog	正在连接模拟图传
+Disarm the aircraft before switching to Analog	切换至模拟图传前请先解除飞行器锁定
+Select the channel in More > tinkerglass > Mods > Analog FPV	在 更多 > tinkerglass > 模组 > Analog FPV 中选择频道
+Close the camera view (double tap), then select Analog again	请先关闭相机画面（双击），然后重新选择模拟图传
+%s  ·  %d device%s	%s  ·  %d 台设备
+no address yet	尚无地址
+AP	AP
+JOIN	已加入
+ERROR	错误
+No channels yet	尚无频道
+O4	O4
+Your own goggles OSD typeface (.ofa)	自定义护目镜 OSD 字体 (.ofa)
+Background picture	背景图片
+Your own typeface (.dpf)	自定义字体 (.dpf)

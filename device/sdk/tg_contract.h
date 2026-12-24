@@ -54,6 +54,7 @@
 #define TG_FILE_MOD_PANEL "panel"
 #define TG_FILE_MOD_IMAGES "images"
 #define TG_FILE_UI_FONTS "lib/ui"
+#define TG_FILE_I18N "i18n"
 #define TG_FILE_TGD "bin/tgd"
 #define TG_FILE_USBD "bin/tg-usbd"
 #define TG_FILE_USB_MODE "usb_mode"

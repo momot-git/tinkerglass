@@ -433,7 +433,9 @@ async function buildIn(root: string, out: string, work: string, opts: BuildOpts)
   if (flat) checkFlatBootRc(rcText, flat); else checkBootRc(rcText);
   copyFileSync(rcSrc, join(stage, rcRel));
   files.set(rcRel, { local: join(stage, rcRel), mode: "0644", label: "file" });
-  // UI toolkit fonts (device/lib/ui, pre-rendered atlases), next to the runtime, with their licence
+  // UI strings and fonts: shared by all processes so every binary does not embed the table
+  copyFileSync(join(root, "device/runtime/common/tgc_i18n.txt"), join(stage, device.files.i18n));
+  files.set(device.files.i18n, { local: join(stage, device.files.i18n), mode: "0644", label: "file" });
   for (const f of readdirSync(join(root, "device/lib/ui/font")).filter((n) => n.endsWith(".tgf") || n === "OFL.txt").sort()) {
     const rel = `${device.files.ui_fonts}/${f}`;
     mkdirSync(dirname(join(stage, rel)), { recursive: true });

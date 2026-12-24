@@ -378,7 +378,7 @@ tg dev key BACK
   `host/web/src/lib/mod-text.ts` 和 `i18n-zh-moddata.ts`；内置 mod 面板各自维护 `web/i18n-zh.ts`。
 - **护目镜上**：设置 → 系统 → 语言（`core.settings` 的 `language=en|zh`，存于
   `core.settings.conf`）。设备代码调用 `tgc_tr()` / `tgc_tr_fmt()`（`device/runtime/common/tgc_i18n.h`）；
-  mod 通过 `tgc.h` 使用同样的函数。字典在 `device/runtime/common/tgc_i18n.inc`。
+  mod 通过 `tgc.h` 使用同样的函数。字典在 `device/runtime/common/tgc_i18n.txt`。
 - **字体**：新增或修改设备端译文、用到新字符后，运行
   `python3 device/lib/ui/font/gen_font.py`（需要 Pillow 和可用的 Noto Sans SC 字体，或用
   `TG_CJK_FONT` 指定路径）；它会按字典中出现的字符和英文字符集重建 `.tgf` 图集。缺字会显示空白，

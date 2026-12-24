@@ -51,6 +51,7 @@
     "mod_panel": "panel",
     "mod_images": "images",
     "ui_fonts": "lib/ui",
+    "i18n": "i18n",
     "tgd": "bin/tgd",
     "usbd": "bin/tg-usbd",
     "usb_mode": "usb_mode",
