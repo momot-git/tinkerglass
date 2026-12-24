@@ -369,7 +369,7 @@ static void refuse_start(const char *last, int ours)
     if (files_missing(g_cmd)) files_mode_locked(g_conf, 0, 0);
     close(lock);
     if (ours && cmd_append(g_cmd, "set-mode digital") != 0) TG_LOG(H, TG_WARN, "the radio could not be sent back to digital");
-    stock_ui_refuse_later(tgc_tr("Close the camera view (double tap), then select Analog again"));
+    stock_ui_refuse_later("Close the camera view (double tap), then select Analog again");
 }
 
 /* Starts in a row without a picture or a search: something kills it at once, and the rest is left to a power cycle */
@@ -429,14 +429,15 @@ static void service_step(void)
     quiet = 8;             /* 2 s: until it holds its lock */
 }
 
-/* What to tell the pilot about the picture; "" when there is one, or when none is meant to be shown */
+/* What to tell the pilot about the picture; "" when there is one, or when none is meant to be shown.
+ * DJI's stock UI shows it through EwNewStringAnsi: keep English, UTF-8 Chinese garbles there. */
 static void no_signal(const char *status, char *out, size_t n)
 {
     const char *ch = kv_find(status, "channel");
     out[0] = 0;
     if (strncmp(status, "state=viewing\n", 14) || kv_int(status, "video", 1)) return;
-    snprintf(out, n, "%s", tgc_tr_fmt("No video signal on %.*s (%d MHz). Check the video transmitter or select another channel in More > tinkerglass > Mods > Analog FPV",
-             ch ? (int)strcspn(ch, "\n") : 0, ch ? ch : "", kv_int(status, "freq_mhz", 0)));
+    snprintf(out, n, "No video signal on %.*s (%d MHz). Check the video transmitter or select another channel in More > tinkerglass > Mods > Analog FPV",
+             ch ? (int)strcspn(ch, "\n") : 0, ch ? ch : "", kv_int(status, "freq_mhz", 0));
 }
 
 /* Analog was on last: the UI starts as analog instead of looking for O4 until the service runs. Rounds
