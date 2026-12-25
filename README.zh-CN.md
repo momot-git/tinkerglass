@@ -1,8 +1,11 @@
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+> [!NOTE]
+> **中文镜像 fork。** 本仓库是 [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) 的中文镜像 fork，会自动同步上游仓库，并应用已审核的中文翻译。如果模组使用中遇到问题，请到[原仓库提交 Issues](https://github.com/tinkerglass-org/tinkerglass/issues)。本镜像网站：https://tinkerglass-zh.pages.dev
+
 <div align="center">
 
-<a href="https://tinkerglass.org">
+<a href="https://tinkerglass-zh.pages.dev">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
     <img alt="tinkerglass" src="docs/images/logo-light.svg" width="400">
@@ -17,8 +20,8 @@
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-informational)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/VDQUHDF6An)
 
-**[网站](https://tinkerglass.org)** &nbsp;·&nbsp;
-**[打开应用](https://tinkerglass.org/app/)** &nbsp;·&nbsp;
+**[网站](https://tinkerglass-zh.pages.dev)** &nbsp;·&nbsp;
+**[打开应用](https://tinkerglass-zh.pages.dev/app/)** &nbsp;·&nbsp;
 **[Discord](https://discord.gg/VDQUHDF6An)** &nbsp;·&nbsp;
 **[编写 mod](docs/zh-CN/mods.md)**（[English](docs/mods.md)）
 
@@ -67,7 +70,7 @@ Mod 是小型附加组件，用于为眼镜增加新功能（例如屏幕串流�
 ## 快速开始
 
 1. 打开眼镜电源（固件 `01.00.1600`），并通过 USB 连接。
-2. 打开 [Web 应用](https://tinkerglass.org/app/)（或在本地运行 `tg web`，见下文）。
+2. 打开 [Web 应用](https://tinkerglass-zh.pages.dev/app/)（或在本地运行 `tg web`，见下文）。
 3. 点击 **Connect**，选择你需要的 mod（见 [Mod](#mod)：预选项不会安装所有内容），然后点击 **Install**（或点击 **Try** 进行一次仅驻留内存的会话）。在包含 marketplace 的 Web 应用构建中，请先 **Preview** 所选内容。Web 应用使用配置好的 mod proxy。
 
 `tg` CLI 已发布在 [npmjs.com](https://www.npmjs.com/package/tinkerglass) 上。每个版本都自带设备 bundle 和 Web 应用，因此只需要 [Node.js](https://nodejs.org) 24 或更高版本（自带 npm）以及用于与眼镜通信的 `adb`：

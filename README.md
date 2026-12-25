@@ -1,8 +1,11 @@
 English | [简体中文](README.zh-CN.md)
 
+> [!NOTE]
+> **Chinese mirror fork.** This repository is a fork of [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) that provides a Simplified Chinese mirror. It automatically syncs the upstream repository and applies reviewed Chinese translations. For mod or upstream issues, please report them to the [upstream issues page](https://github.com/tinkerglass-org/tinkerglass/issues). This mirror's website: https://tinkerglass-zh.pages.dev
+
 <div align="center">
 
-<a href="https://tinkerglass.org">
+<a href="https://tinkerglass-zh.pages.dev">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
     <img alt="tinkerglass" src="docs/images/logo-light.svg" width="400">
@@ -17,8 +20,8 @@ English | [简体中文](README.zh-CN.md)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-informational)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/VDQUHDF6An)
 
-**[Website](https://tinkerglass.org)** &nbsp;·&nbsp;
-**[Open the app](https://tinkerglass.org/app/)** &nbsp;·&nbsp;
+**[Website](https://tinkerglass-zh.pages.dev)** &nbsp;·&nbsp;
+**[Open the app](https://tinkerglass-zh.pages.dev/app/)** &nbsp;·&nbsp;
 **[Discord](https://discord.gg/VDQUHDF6An)** &nbsp;·&nbsp;
 **[Write a mod](docs/mods.md)**
 
@@ -85,7 +88,7 @@ monitoring).
 ## Quick start
 
 1. Power on the goggles (firmware `01.00.1600`) and connect them over USB.
-2. Open the [web app](https://tinkerglass.org/app/) (or run `tg web` locally, see below).
+2. Open the [web app](https://tinkerglass-zh.pages.dev/app/) (or run `tg web` locally, see below).
 3. Click **Connect**, select the mods you want (see [Mods](#mods): the preselection does not install everything), then **Install** (or **Try** for a RAM-only session). In web-app builds that include the marketplace, **Preview** the selection first. The web app uses a configured mod proxy.
 
 The `tg` CLI is on [npmjs.com](https://www.npmjs.com/package/tinkerglass). Each version carries its own device bundle and web app,
