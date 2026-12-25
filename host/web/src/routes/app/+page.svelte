@@ -96,7 +96,7 @@
 tg doctor     # checks this computer's tools and the goggles
 tg adb        # turns on ADB over USB (the goggles on, plugged in)
 tg install    # installs the published release with its default mods</pre>
-      <p class="small muted"><code>tg status</code> {t("shows what is installed, and")} <code>tg logs -f</code>{t(" follows the goggles' log. The CLI installs, updates and removes tinkerglass, starts and stops the mods and sets their options (")}<code>tg config</code>{t("); the app in the browser stays the nicer way to manage and set up mods. Details:")} <a href="https://github.com/tinkerglass-org/tinkerglass/blob/main/docs/dev.md">docs/dev.md</a>.</p>
+      <p class="small muted"><code>tg status</code> {t("shows what is installed, and")} <code>tg logs -f</code>{t(" follows the goggles' log. The CLI installs, updates and removes tinkerglass, starts and stops the mods and sets their options (")}<code>tg config</code>{t("); the app in the browser stays the nicer way to manage and set up mods. Details:")} <a href="https://github.com/momot-git/tinkerglass/blob/main/docs/dev.md">docs/dev.md</a>.</p>
     </div>
   {:else if app.screen === "start" || app.screen === "connecting"}
     <Connect />

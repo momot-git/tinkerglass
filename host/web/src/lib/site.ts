@@ -22,7 +22,7 @@ export const BUNDLES: Record<string, { path: string; sha256: string }> = JSON.pa
 
 /** the project's main site, GitHub home and community chat (linked, never embedded: no third-party requests) */
 export const SITE_URL = "https://tinkerglass.org";
-export const REPO_URL = "https://github.com/tinkerglass-org/tinkerglass";
+export const REPO_URL = "https://github.com/momot-git/tinkerglass";
 /** the Chinese mirror fork this site is built from */
 export const ZH_REPO_URL = "https://github.com/momot-git/tinkerglass";
 export const DISCORD_URL = "https://discord.gg/VDQUHDF6An";
