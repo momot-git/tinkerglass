@@ -105,6 +105,7 @@
       <!-- the two-lens mark of docs/images/mark.svg, in the theme's colours -->
       <svg viewBox="66 132 380 248" width="46" height="30" aria-hidden="true"><defs><linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent-2)"/></linearGradient></defs><circle cx="190" cy="256" r="104" fill="none" stroke="url(#brand)" stroke-width="40"/><circle cx="190" cy="256" r="38" fill="var(--accent)"/><circle cx="322" cy="256" r="104" fill="none" stroke="url(#brand)" stroke-width="40" opacity="0.45"/></svg>
       tinkerglass
+      <span class="mirror">中文镜像网站</span>
     </a>
     <!-- the app is the centrepiece: always in the middle, the same on every page; it is lit
          while you are in it, and a green dot on its corner says the mods run (the dot is out of
@@ -205,6 +206,7 @@
   /* brand left, the app in the middle, the rest right: three columns, so nothing moves between pages */
   .top-in { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding-block: 12px; }
   .brand { display: inline-flex; gap: 10px; align-items: center; font-weight: 760; font-size: 19px; color: var(--ink); text-decoration: none; letter-spacing: -0.02em; justify-self: start; }
+  .brand .mirror { padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0; line-height: 1.6; white-space: nowrap; }
   nav { gap: 4px; justify-self: end; flex-wrap: nowrap; }
   nav a { color: var(--muted); text-decoration: none; font-weight: 600; padding: 8px 12px; border-radius: 8px; transition: background-color 0.15s, color 0.15s; }
   nav a:hover { color: var(--ink); background: var(--accent-soft); }
