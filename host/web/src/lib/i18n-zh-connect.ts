@@ -234,6 +234,10 @@ const zh: Record<string, string> = {
     "上经过测试。在其他版本上，模组可能导致眼镜菜单崩溃（它会自行恢复），部分功能也可能无法使用。",
   "update the goggles to {version} with DJI Fly, then come back.":
     "请使用 DJI Fly 将眼镜更新到 {version}，然后再回来。",
+  "Note:": "注意：",
+  "do not update to firmware 01.00.1700 with DJI Fly or DJI Assistant 2 — it is not supported yet.":
+    "请勿使用 DJI Fly 或 DJI Assistant 2 更新到固件 01.00.1700 — 目前尚不支持。",
+  "use firmware {version}, then come back.": "请使用固件 {version}，然后再回来。",
   "tinkerglass has no fully tested firmware for the": "tinkerglass 尚未针对",
   " yet. Mods can crash the goggles' menu (it comes back by itself), and parts may not work.":
     "提供经过完整测试的固件。模组可能导致眼镜菜单崩溃（它会自行恢复），部分功能也可能无法使用。",

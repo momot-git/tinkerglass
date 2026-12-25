@@ -4,6 +4,8 @@ const zh: Record<string, string> = {
   "Support for the {platform} is experimental.": "对 {platform} 的支持尚属实验性。",
   "Untested firmware {version}": "未测试的固件 {version}",
   "Unknown firmware": "未知固件",
+  "Do not update to 01.00.1700 yet — it is not supported.": "请暂时不要更新到 01.00.1700 — 目前尚不支持。",
+  "tinkerglass is tested on firmware {version} only. Mods may crash the goggles' menu (it comes back by itself) or not work at all.": "tinkerglass 仅在固件 {version} 上测试过。模组可能导致眼镜菜单崩溃（菜单会自行恢复），也可能完全无法工作。",
   "tinkerglass is tested on firmware {version} only. Mods may crash the goggles' menu (it comes back by itself) or not work at all. Updating the goggles to {version} with DJI Fly is the safe choice.":
     "tinkerglass 仅在固件 {version} 上测试过。Mod 可能导致眼镜菜单崩溃（菜单会自行恢复）或完全无法使用。使用 DJI Fly 将眼镜更新到 {version} 是更安全的选择。",
   "tinkerglass has no fully tested firmware for the {platform} yet. Mods may crash the goggles' menu (it comes back by itself) or not work at all.":

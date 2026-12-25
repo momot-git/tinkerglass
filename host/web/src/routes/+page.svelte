@@ -115,7 +115,7 @@
   <div class="card need">
     <h3>{t("What you need")}</h3>
     <ul>
-      <li>{t("DJI Goggles 3 with firmware {version} (update with DJI Fly first). DJI Goggles N3: experimental, firmware 01.00.0900 only.", { version: firmware.platforms.zv902.latest })}</li>
+      <li>{t("DJI Goggles 3 with firmware {version} (do not update to 01.00.1700 yet). DJI Goggles N3: experimental, firmware 01.00.0900 only.", { version: firmware.platforms.zv902.latest })}</li>
       <li>{t("Chrome or Edge on a computer, or Chrome on Android, and a USB-C cable. iPhone and iPad can't connect (iOS has no WebUSB).")}</li>
       <li>{t("On Windows: the WinUSB driver for the goggles'")} <b>{t("BULK Interface (Interface 4)")}</b>{t(", once")} (<a href="https://zadig.akeo.ie">Zadig</a>)</li>
     </ul>

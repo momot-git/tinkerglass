@@ -17,7 +17,11 @@
         <p>
           {t("tinkerglass is tested on firmware")} <strong>{q.fw.latest}</strong>{t(" only. On other versions the mods can crash the goggles' menu (it comes back by itself), and parts may not work.")}
         </p>
-        <p><strong>{t("The safe choice:")}</strong> {t("update the goggles to {version} with DJI Fly, then come back.", { version: q.fw.latest })}</p>
+        {#if q.fw.platform === "zv902"}
+          <p><strong>{t("Note:")}</strong> {t("do not update to firmware 01.00.1700 with DJI Fly or DJI Assistant 2 — it is not supported yet.")}</p>
+        {:else}
+          <p><strong>{t("The safe choice:")}</strong> {t("use firmware {version}, then come back.", { version: q.fw.latest })}</p>
+        {/if}
       {:else}
         <p>
           {t("tinkerglass has no fully tested firmware for the")} <strong>{platformName(q.fw.platform)}</strong>{t(" yet. Mods can crash the goggles' menu (it comes back by itself), and parts may not work.")}

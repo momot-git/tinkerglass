@@ -168,5 +168,8 @@ const zh: Record<string, string> = {
   "Download report": "下载报告",
   "Switch to English": "切换到英文",
   "切换到中文": "切换到中文",
+  "DJI Goggles 3 with firmware {version} (do not update to 01.00.1700 yet). DJI Goggles N3: experimental, firmware 01.00.0900 only.": "固件为 {version} 的 DJI Goggles 3（请暂时不要更新到 01.00.1700）。DJI Goggles N3：实验性支持，仅限固件 01.00.0900。",
+  "Do not update DJI Goggles 3 to firmware 01.00.1700 yet": "请暂时不要将 DJI Goggles 3 更新到固件 01.00.1700",
+  "tinkerglass is tested on firmware {version} only. Firmware 01.00.1700 is not supported yet — stay on {version} and do not update with DJI Fly or DJI Assistant 2 until support is announced.": "tinkerglass 仅在固件 {version} 上测试过。目前尚不支持固件 01.00.1700 — 请停留在 {version}，在支持公布前不要使用 DJI Fly 或 DJI Assistant 2 更新。",
 };
 export default zh;
