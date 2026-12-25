@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import Icon, { type IconName } from "#web/components/Icon.svelte";
-  import { DISCORD_URL, REPO_URL } from "#web/site.ts";
+  import { DISCORD_URL, REPO_URL, ZH_REPO_URL } from "#web/site.ts";
   import { t } from "#web/i18n.svelte.ts";
   import firmware from "../../../../contract/firmware.json";
 
@@ -36,7 +36,7 @@
         <a class="btn big" href={resolve("/mods")}>{t("See the mods")}</a>
       </div>
       <p class="small muted">{t("Works in Chrome or Edge on a computer, and Chrome on Android. Free and")}
-        <a href={REPO_URL}>{t("open source")}</a>.</p>
+        <a href={ZH_REPO_URL}>{t("open source")}</a>.</p>
     </div>
     <div class="art" aria-hidden="true">
       <svg viewBox="0 0 360 260" width="100%">
