@@ -11,7 +11,7 @@
   import { firmwareWarning } from "#web/firmware.ts";
   import { COLORS, DARK } from "#web/pwa.ts";
   import { i18n, t } from "#web/i18n.svelte.ts";
-  import { DISCORD_URL, IS_DEV, PREVIEW_PR, PREVIEW_TITLE, PREVIEW_URL, REPO_URL, SITE_URL, SOURCE, VERSION } from "#web/site.ts";
+  import { DISCORD_URL, IS_DEV, PREVIEW_PR, PREVIEW_TITLE, PREVIEW_URL, REPO_URL, SITE_URL, SOURCE, UPSTREAM_REPO_URL, VERSION } from "#web/site.ts";
   import { nextThemeMode, themeColorFor, themeLabel } from "#web/theme.ts";
   import { theme } from "#web/theme.svelte.ts";
   import { updates } from "#web/update.svelte.ts";
@@ -156,7 +156,7 @@
         <h3>{t("Community")}</h3>
         <ul>
           <li><a class="ext" href={DISCORD_URL}><Icon name="discord" size={16} /> Discord <span class="muted">· {t("Chat and help")}</span></a></li>
-          <li><a class="ext" href="{REPO_URL}/issues"><Icon name="github" size={16} /> {t("Issues")} <span class="muted">· {t("Report a problem")}</span></a></li>
+          <li><a class="ext" href="{UPSTREAM_REPO_URL}/issues"><Icon name="github" size={16} /> {t("Issues")} <span class="muted">· {t("Report a problem")}</span></a></li>
         </ul>
       </div>
     </div>
