@@ -1,0 +1,206 @@
+name: Sync Chinese mirror
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-zh
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: https://github.com/tinkerglass-org/tinkerglass.git
+  ZH_REPO: https://github.com/momot-git/tinkerglass-zh.git
+  MODS: aircraft_list analog network osd_fonts screencast
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check Cloudflare secrets
+        id: cf
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$TOKEN" ] && [ -n "$ACCOUNT_ID" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Cloudflare secrets are missing; sync skipped."
+          fi
+
+      - name: Checkout fork
+        if: steps.cf.outputs.ok == 'true'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ github.token }}
+
+      - name: Checkout translation catalogs
+        if: steps.cf.outputs.ok == 'true'
+        run: git clone --depth 1 "$ZH_REPO" "$RUNNER_TEMP/tinkerglass-zh"
+
+      - name: Setup pnpm
+        if: steps.cf.outputs.ok == 'true'
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        if: steps.cf.outputs.ok == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.cf.outputs.ok == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Restore sync state
+        if: steps.cf.outputs.ok == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/sync-state
+          key: sync-state-${{ github.run_id }}
+          restore-keys: sync-state-
+
+      - name: Merge upstream and decide build
+        id: sync
+        if: steps.cf.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "$UPSTREAM_REPO"
+          git fetch --no-tags origin main
+          git fetch --no-tags upstream main
+          origin_before="$(git rev-parse origin/main)"
+          if ! git merge --no-edit upstream/main; then
+            files="$(git diff --name-only --diff-filter=U | tr '\n' ' ')"
+            git merge --abort || true
+            printf '%s\n' "$files" > "$RUNNER_TEMP/conflict-files.txt"
+            echo "conflict=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          head="$(git rev-parse HEAD)"
+          push=false
+          if [ "$head" != "$origin_before" ]; then push=true; fi
+          zh_fp="$(cd "$RUNNER_TEMP/tinkerglass-zh" && find mods -type f -name zh-CN.json -print0 | sort -z | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1)"
+          last="$(cat "$HOME/sync-state/last-deployed" 2>/dev/null || true)"
+          last_zh="$(cat "$HOME/sync-state/last-zh" 2>/dev/null || true)"
+          build=false
+          if [ "$GITHUB_EVENT_NAME" != "schedule" ] || [ "$head" != "$last" ] || [ "$zh_fp" != "$last_zh" ]; then build=true; fi
+          {
+            echo "conflict=false"
+            echo "head=$head"
+            echo "zh_fp=$zh_fp"
+            echo "push=$push"
+            echo "build=$build"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Report merge conflict
+        if: steps.sync.outputs.conflict == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files="$(cat "$RUNNER_TEMP/conflict-files.txt")"
+          title="上游同步冲突，需要手动解决"
+          body="$(printf '%s\n' \
+            "自动同步在合并 upstream/main 时发生冲突，已暂停部署。" \
+            "" \
+            "冲突文件：" \
+            '```' \
+            "$files" \
+            '```' \
+            "" \
+            "工作流运行：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}")"
+          if num=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty' 2>/dev/null) && [ -n "$num" ]; then
+            gh issue comment "$num" --body "$body" || true
+          else
+            gh issue create --title "$title" --body "$body" || echo "::warning::could not create issue (are Issues enabled?)"
+          fi
+
+      - name: Fail on merge conflict
+        if: steps.sync.outputs.conflict == 'true'
+        run: exit 1
+
+      - name: Apply approved translations
+        if: steps.sync.outputs.conflict != 'true' && steps.sync.outputs.build == 'true'
+        run: node scripts/apply-zh.mjs "$RUNNER_TEMP/tinkerglass-zh"
+
+      - name: Typecheck and i18n tests
+        if: steps.sync.outputs.conflict != 'true' && steps.sync.outputs.build == 'true'
+        run: |
+          pnpm typecheck
+          ./node_modules/.bin/tsx --test device/runtime/common/test/i18n.test.ts
+
+      - name: Enable bundled mods
+        if: steps.sync.outputs.conflict != 'true' && steps.sync.outputs.build == 'true'
+        run: |
+          python3 - "$MODS" <<'PY'
+          import json, pathlib, sys
+          for name in sys.argv[1].split():
+              p = pathlib.Path("mods") / name / "mod.json"
+              if not p.exists():
+                  continue
+              d = json.loads(p.read_text())
+              d["default"] = True
+              p.write_text(json.dumps(d, ensure_ascii=False, indent=4) + "\n")
+          PY
+
+      - name: Build device mods and bundle
+        if: steps.sync.outputs.conflict != 'true' && steps.sync.outputs.build == 'true'
+        run: pnpm tg dev build --experimental --no-cache
+
+      - name: Build static site
+        if: steps.sync.outputs.conflict != 'true' && steps.sync.outputs.build == 'true'
+        run: |
+          bundle="$(ls -t out/tinkerglass-*.zip | head -1)"
+          test -n "$bundle"
+          git diff --name-only -z -- 'mods/*/mod.json' | xargs -0 -r git checkout --
+          mkdir -p host/web/static/bundle
+          cp "$bundle" host/web/static/bundle/tinkerglass.zip
+          (
+            cd host/web
+            rm -rf build
+            npx svelte-kit sync
+            ../../node_modules/.bin/vite build
+          )
+          git checkout -- mods host/web/src/lib/i18n-zh-moddata.ts
+
+      - name: Commit merge and check working tree
+        if: steps.sync.outputs.conflict != 'true' && steps.sync.outputs.build == 'true'
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain | head -20
+            echo "::error::working tree is dirty after build"
+            exit 1
+          fi
+          if [ "${{ steps.sync.outputs.push }}" = "true" ]; then
+            git push origin HEAD:main
+          fi
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.sync.outputs.conflict != 'true' && steps.sync.outputs.build == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          cd host/web
+          npx --yes wrangler@4.171.0 pages deploy build \
+            --project-name=tinkerglass-zh --branch=main --commit-dirty=true
+
+      - name: Save sync state
+        if: steps.sync.outputs.conflict != 'true' && steps.sync.outputs.build == 'true'
+        run: |
+          mkdir -p "$HOME/sync-state"
+          printf '%s\n' "${{ steps.sync.outputs.head }}" > "$HOME/sync-state/last-deployed"
+          printf '%s\n' "${{ steps.sync.outputs.zh_fp }}" > "$HOME/sync-state/last-zh"
