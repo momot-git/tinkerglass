@@ -64,6 +64,10 @@ jobs:
         if: steps.cf.outputs.ok == 'true'
         run: pnpm install --frozen-lockfile
 
+      - name: Prepare SvelteKit
+        if: steps.cf.outputs.ok == 'true'
+        run: (cd host/web && npx svelte-kit sync)
+
       - name: Restore sync state
         if: steps.cf.outputs.ok == 'true'
         uses: actions/cache@v4
