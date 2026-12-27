@@ -35,7 +35,8 @@ jobs:
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Cloudflare secrets are missing; sync skipped."
+            echo "::error::Required repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are missing; aborting."
+            exit 1
           fi
 
       - name: Checkout fork
