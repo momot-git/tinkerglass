@@ -1,6 +1,8 @@
 name: Sync Chinese mirror
 
 on:
+  repository_dispatch:
+    types: [zh-updated]
   schedule:
     - cron: "*/30 * * * *"
   push:
