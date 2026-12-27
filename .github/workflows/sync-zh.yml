@@ -4,7 +4,7 @@ on:
   repository_dispatch:
     types: [zh-updated]
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/5 * * * *"
   push:
     branches: [main]
   workflow_dispatch:
