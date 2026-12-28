@@ -59,26 +59,26 @@
 </svelte:head>
 
 <div class="banners">
+  {#snippet unreviewed()}
+    <span class="pv-body">{t("Nobody has reviewed it yet. Use it only if you trust the change.")}</span>
+  {/snippet}
   {#if SOURCE === "preview"}
-    <Banner id={IS_DEV ? "dev-build" : noticeId("preview-pr", PREVIEW_PR ?? "unknown")} tone="warn" more="More...">
-      {#snippet title()}
+    <Banner id={IS_DEV ? "dev-build" : noticeId("preview-pr", PREVIEW_PR ?? "unknown")} tone="warn" more="More..."
+      children={IS_DEV ? undefined : unreviewed}>
+      {#snippet title(why)}
         <span class="pv-head">
           {#if IS_DEV}
             <strong>{t("Development build: latest main branch, not a release.")}</strong>
             <span class="pv-sub">{t("This build may be unstable; use")} <a href={SITE_URL}>tinkerglass.org</a>{t("for normal use.")}</span>
           {:else}
-            <strong>{t("Unchecked code: a preview of")}
+            <span><strong>{t("Unchecked code: a preview of")}
               {#if PREVIEW_URL}<a href={PREVIEW_URL} target="_blank" rel="noopener">{t("pull request #{number}", { number: PREVIEW_PR ?? "" })}</a>{:else}{t("a pull request")}{PREVIEW_PR ? ` (#${PREVIEW_PR})` : ""}{/if}.</strong>
+              {@render why()}</span>
             {#if PREVIEW_TITLE}<span class="pv-title" title={PREVIEW_TITLE}>{PREVIEW_TITLE}</span>{/if}
           {/if}
         </span>
       {/snippet}
-      {#if IS_DEV}
-        <!-- Temporary notice during the mod marketplace rollout; remove once settled. -->
-        <span class="pv-body pv-note"><strong>{t("Temporary notice:")}</strong> {t("Expect occasional issues and breakage here while the mod marketplace is being rolled out. The current state is already on")} <a href={SITE_URL}>tinkerglass.org</a>{t(", so please use that instead.")}</span>
-      {:else}
-        <span class="pv-body">{t("Nobody has reviewed it yet. Use it only if you trust the change.")}</span>
-      {/if}
+
     </Banner>
   {/if}
   <!-- Temporary notice until firmware 01.00.1700 is supported; remove once verified. -->
@@ -173,7 +173,6 @@
   .banners { position: sticky; top: 0; z-index: 10; }
   a:is(:global(.warn) *) { color: inherit; text-decoration: underline; }
   .pv-body { display: block; padding-bottom: 4px; }
-  .pv-note { margin-top: 4px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
   /* the PR's title on a second line, one line long (the full title on hover and on the PR) */
   .pv-head { display: flex; flex-direction: column; min-width: 0; }
   .pv-sub { font-size: 14px; font-weight: 400; }

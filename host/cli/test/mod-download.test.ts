@@ -60,29 +60,22 @@ test("mod list exposes the proxy catalog without changing it", async () => {
 globalThis.fetch = async (input) => {
   const url = new URL(String(input));
   if (url.pathname === "/repos") return Response.json(JSON.parse(process.env.FAKE_CATALOG));
-  if (url.pathname.endsWith("/-/stars")) {
-    const stars = url.pathname.includes("/third/") ? null : url.pathname.includes("/other/") ? 0 : 4;
-    return Response.json({ stars });
-  }
-  if (url.pathname.endsWith("/-/mods/alpha/downloads")) return Response.json({ downloads: 2 });
-  if (url.pathname.endsWith("/-/mods/beta/downloads")) return Response.json({ downloads: 5 });
-  if (url.pathname.endsWith("/-/mods/gamma/downloads")) return Response.json({ downloads: 0 });
-  if (url.pathname.endsWith("/attestations")) return Response.json({ bundles: [], githubIds: [], github: null });
   throw new Error("unexpected request: " + url);
 };
 `);
     const root = fileURLToPath(new URL("../../..", import.meta.url));
     const args = [join(root, "host/cli/src/main.ts"), "mod", "list", "--mod-proxy=https://proxy.example", "--allow-untrusted", "--json"];
     const catalog = { repos: [
-      { url: mod.source.url, releases: [{ tag: mod.tag, releaseId: mod.releaseId, mods: { alpha: [{
+      { url: mod.source.url, stars: 4, releases: [{ tag: mod.tag, releaseId: mod.releaseId, mods: { alpha: [{
         assetId: mod.assetId, sha256: mod.digest, size: mod.archive.length, manifest: mod.mod.meta.manifest,
+        downloads: 2, attestations: [],
       }] } }] },
-      { url: "https://github.com/other/example", releases: [{ tag: mod.tag, releaseId: 2, mods: { beta: [{
-        assetId: 3, sha256: mod.digest, size: mod.archive.length,
+      { url: "https://github.com/other/example", stars: 0, releases: [{ tag: mod.tag, releaseId: 2, mods: { beta: [{
+        assetId: 3, sha256: mod.digest, size: mod.archive.length, downloads: 5, attestations: [],
         manifest: { ...mod.mod.meta.manifest, id: "beta", name: "Beta" },
       }] } }] },
-      { url: "https://github.com/third/example", releases: [{ tag: mod.tag, releaseId: 3, mods: { gamma: [{
-        assetId: 4, sha256: mod.digest, size: mod.archive.length,
+      { url: "https://github.com/third/example", stars: null, releases: [{ tag: mod.tag, releaseId: 3, mods: { gamma: [{
+        assetId: 4, sha256: mod.digest, size: mod.archive.length, downloads: 0, attestations: [],
         manifest: { ...mod.mod.meta.manifest, id: "gamma", name: "Gamma" },
       }] } }] },
     ] };
@@ -669,8 +662,6 @@ test("install --updates --dry-run reviews an installed source's update without d
     assert.equal(push("--yes", "--no-boot-start").status, 1, "the fake goggles take no install");
     assert.deepEqual(changes()[0], { $case: "boot", value: { mode: BootMode.OFF } });
     assert.match(push("--dry-run").stdout, /boot start: off/);
-    writeFileSync(statusFile, JSON.stringify({ ...JSON.parse(readFileSync(statusFile, "utf8")), armed: true, disabled: true }));
-    assert.match(push("--dry-run", "--no-boot-start").stdout, /set to never/, "the flag does not lift the kill switch");
     writeFileSync(join(dir, "status.json"), JSON.stringify({
       ok: true, installed: true, dir: plan.dir, version: plan.version,
       mods: [{ id: "alpha", version: "1.0.0", kind: "mod" }],

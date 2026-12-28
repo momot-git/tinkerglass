@@ -190,7 +190,7 @@
           <dt>{t("Installed")}</dt><dd>{summary.tinkerglass.installed ? t("yes") : t("no")}</dd>
           <dt>{t("Layout")}</dt><dd>{summary.tinkerglass.layout}</dd>
           <dt>{t("Version")}</dt><dd class="mono">{summary.tinkerglass.version ?? "—"}</dd>
-          <dt>{t("Boot start")}</dt><dd>{summary.tinkerglass.disabled ? t("disabled (kill switch)") : summary.tinkerglass.armed ? t("armed") : t("off")}</dd>
+          <dt>{t("Boot start")}</dt><dd>{summary.tinkerglass.armed ? t("armed") : t("off")}</dd>
           <dt>{t("Boot trigger")}</dt><dd>{summary.tinkerglass.bootTrigger}</dd>
           <dt>{t("Attempts")}</dt><dd class="mono">{summary.tinkerglass.attempts ?? "—"}</dd>
           <dt>{t("Last boot")}</dt><dd class="mono">{summary.tinkerglass.lastBoot ?? "—"}</dd>
