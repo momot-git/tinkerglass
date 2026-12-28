@@ -253,5 +253,18 @@ const zh: Record<string, string> = {
   "{n} stars": "{n} 颗星",
   "{tag} (not compatible)": "{tag}（不兼容）",
   "{version} available": "有 {version} 可用",
+  "All platforms": "所有平台",
+  "Changes": "更改",
+  "New": "新版本",
+  "What changes": "更改内容",
+  "Review": "检查",
+  "See exactly what changes before anything is installed.": "在安装任何内容之前，准确查看将要发生的更改。",
+  "Check mods to install or keep them, uncheck installed mods to remove them, then review the changes.": "勾选要安装或保留的模组，取消勾选已安装的模组即可移除，然后检查更改。",
+  "Could not prepare the review": "无法准备检查",
+  "Start at power-on stays on, so this local build also starts at the next power-on. To have a restart bring back the stock goggles, turn it off in the overview first.": "开机自启动保持开启，因此此本地构建也会在下次开机时启动。若希望重启后回到原版眼镜，请先在概览中关闭开机自启动。",
+  "Could not load the mod": "无法加载模组",
+  "Could not load the local mod details": "无法加载本地模组详情",
+  "Installed from a local build": "从本地构建安装",
+  "Developer mode only. Installed like an update (a new version directory, checked and switched as a whole). A downgrade that fails its health check is rolled back to the installed version. Newer settings that the older version does not know are ignored.": "仅限开发者模式。像更新一样安装（使用新的版本目录，整体检查并切换）。如果降级未通过健康检查，会回滚到已安装版本。旧版本不认识的新设置会被忽略。",
 };
 export default zh;

@@ -362,5 +362,18 @@ const zh: Record<string, string> = {
   "{size} on {mount}": "{mount} 上有 {size}",
   "{size} on {mount}, {free} free": "{mount} 上有 {size}，{free} 可用",
   "Install size unavailable for this selection.": "此选择无法获取安装大小。",
+  "Goggles not in the list? Check that they are switched on and connected with a suitable USB data cable (see below), then try again.": "列表中没有眼镜？请确认眼镜已开机并使用合适的 USB 数据线连接（见下方），然后再试一次。",
+  "USB cable: USB-A to USB-C is the safest choice": "USB 线缆：USB-A 转 USB-C 是最稳妥的选择",
+  "USB-C ports can take either role, so over a USB-C to USB-C cable the goggles may become the USB host, with this {device} as the device. Then they don't show up in the list. A USB-A to USB-C data cable (not a charge-only one) avoids that: the USB-A end is always the host.": "USB-C 接口可以扮演任一角色，因此使用 USB-C 对 USB-C 线缆时，眼镜可能成为 USB 主机，而这台{device}成为设备。这时眼镜不会出现在列表中。使用 USB-A 转 USB-C 数据线（不要用仅充电线）可以避免此问题：USB-A 端始终是主机。",
+  "Connect its USB-A plug to the phone through a USB-C (OTG) adapter with a USB-A socket.": "通过带 USB-A 接口的 USB-C（OTG）转接头，将线缆的 USB-A 插头连接到手机。",
+  "Only USB-C ports on this computer? Plug the cable's USB-A end into a USB-C adapter with a USB-A socket.": "这台电脑只有 USB-C 接口？请将线缆的 USB-A 端插入带 USB-A 接口的 USB-C 转接头。",
+  "Only have a USB-C to USB-C cable? Turn on": "只有 USB-C 对 USB-C 线缆？请打开",
+  "in the goggles under Settings → About, and turn it off again before you fly.": "（在眼镜的 设置 → 关于 中），并在飞行前再次关闭。",
+  "The Goggles 3 port is USB 2.0, so a faster cable (USB 3, 5 Gbit/s or more) makes no difference.": "Goggles 3 的接口是 USB 2.0，因此更快的线缆（USB 3，5 Gbit/s 或更高）不会带来差别。",
+  "If the new version does not start, the previous one comes back by itself.": "如果新版本无法启动，会自动恢复到上一个版本。",
+  "Installing replaces the version on the goggles;": "安装会替换眼镜上的版本；",
+  "installs the release again.": "会重新安装正式版。",
+  "The mods start right away and appear in the goggles' menu. Until you turn on start at power-on in the overview, a restart brings back the stock goggles.": "模组会立即启动并出现在眼镜菜单中。在概览中开启开机自启动之前，重启会回到原版眼镜。",
+  "Check that the mods run as expected, then turn this on.": "确认模组按预期运行后，再打开此开关。",
 };
 export default zh;

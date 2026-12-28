@@ -173,5 +173,7 @@ const zh: Record<string, string> = {
   "report: {error}": "报告：{error}",
   "Copy report": "复制报告",
   "Download report": "下载报告",
+  ", settings and data to": "，设置和数据存放于",
+  "Show and install untrusted mods: not built in the {org} organization or trusted by maintainers, including ZIPs (not recommended; this page session only)": "显示并安装不受信任的模组：不是在 {org} 组织中构建或未受维护者信任的模组，包括 ZIP 文件（不推荐；仅当前页面会话有效）",
 };
 export default zh;

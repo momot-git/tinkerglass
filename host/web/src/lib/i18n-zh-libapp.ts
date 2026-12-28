@@ -113,6 +113,13 @@ const zh: Record<string, string> = {
   "running read-only scan ({device})…": "正在运行只读扫描（{device}）…",
   "The install's write to /vendor was not confirmed, so the goggles may still be writing. Do not switch them off or unplug them; check the status before anything else (this note goes once it shows /vendor read-only).": "对 /vendor 的安装写入未得到确认，因此护目镜可能仍在写入。请勿关机或拔出；先检查状态（当 /vendor 变为只读后此提示会消失）。",
   "The installation failed.": "安装失败。",
+  "boot start changed; review the changes again": "开机自启动已变更；请重新检查更改",
+  "goggles disconnected while preparing the review": "准备检查时眼镜断开连接",
+  "installed mods require a review of the changes; open Add or remove mods": "已安装的模组需要先检查更改；请打开“添加或移除模组”",
+  "installed set changed; review the changes again": "已安装的模组集合已变更；请重新检查更改",
+  "local mods changed; review the changes again": "本地模组已变更；请重新检查更改",
+  "review and install the current mod set before enabling boot start": "启用开机自启动前，请检查并安装当前的模组集合",
+  "selection changed; review the changes again": "选择已变更；请重新检查更改",
 };
 
 export default zh;
