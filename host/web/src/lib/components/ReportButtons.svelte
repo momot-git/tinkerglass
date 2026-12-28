@@ -3,6 +3,7 @@
   // progress view and the error box, so a failing step can be reported from where it failed.
   import { app } from "#web/app.svelte.ts";
   import { t } from "#web/i18n.svelte.ts";
+  import Icon from "./Icon.svelte";
 
   let copied = $state(false);
   async function copy() {
@@ -21,8 +22,8 @@
 </script>
 
 <span class="row report">
-  <button class="small" onclick={copy}>{copied ? t("Copied") : t("Copy report")}</button>
-  <button class="small" onclick={download}>{t("Download report")}</button>
+  <button class="small" onclick={copy}><Icon name={copied ? "check" : "copy"} size={16} /> {copied ? t("Copied") : t("Copy report")}</button>
+  <button class="small" onclick={download}><Icon name="download" size={16} /> {t("Download report")}</button>
 </span>
 
 <style>

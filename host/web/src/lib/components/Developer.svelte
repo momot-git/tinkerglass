@@ -90,9 +90,9 @@
 <div class="card dev">
   <div class="row between">
     <h3><Icon name="terminal" size={18} /> {t("Developer")}</h3>
-    <span class="small muted mono">tgd {app.status?.tgd} · {app.g?.via === "usb" ? t("USB link") : app.dev?.label ?? "ADB"}{app.status?.ram ? ` · ${t("temporary install")}` : ""}</span>
+    <span class="small muted mono">tgd {app.status?.tgd} · {app.g?.via === "usb" ? t("USB link") : app.dev?.label ?? "ADB"}</span>
   </div>
-  <p class="small muted">{t("Installs go to")} <code>/vendor/tinkerglass</code> {t("(a try: a RAM overlay over it), settings and data to")}
+  <p class="small muted">{t("Installs go to")} <code>/vendor/tinkerglass</code>{t(", settings and data to")}
     <code>/data/tinkerglass</code>{t(".")} {t("Sessions run in the stock UI's SELinux domain, permissive (connecting switches goggles that booted stock).")}
     <a href={resolve("/app/diagnostics")}>{t("Diagnostics")}</a></p>
 
@@ -102,7 +102,7 @@
   </label>
   <label class="check small">
     <input type="checkbox" bind:checked={app.allowUntrusted} />
-    {t("Show and install untrusted mods: not built in the {org} organization or trusted by maintainers, including ZIPs and local checkouts (not recommended; this page session only)", { org: TRUST_POLICY.org })}
+    {t("Show and install untrusted mods: not built in the {org} organization or trusted by maintainers, including ZIPs (not recommended; this page session only)", { org: TRUST_POLICY.org })}
   </label>
 
   {#if app.g && app.status?.session.running}

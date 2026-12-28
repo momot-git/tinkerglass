@@ -694,13 +694,13 @@ export class ControlLink {
     return s.path;
   }
 
-  /** The stage's own tgd installs it (/vendor, or RAM). Code.FAILED with `committed` set: the
+  /** The stage's own tgd installs it. Code.FAILED with `committed` set: the
    *  version is published but a later step failed (settle or revert it with the receipt). */
-  async commit(stage: string, ram: boolean, onProgress?: OnProgress): Promise<{ committed?: Committed; message: string; code: Code }> {
+  async commit(stage: string, onProgress?: OnProgress): Promise<{ committed?: Committed; message: string; code: Code }> {
     // the writing warning stays until the answer, a lost link or this deadline ends the wait
     let r: Response;
     try {
-      r = await this.request({ $case: "commit", value: { stage, ram } }, TIMEOUTS.commit, "commit", onProgress);
+      r = await this.request({ $case: "commit", value: { stage } }, TIMEOUTS.commit, "commit", onProgress);
     } catch (e) {
       const why = e instanceof RequestTimeout ? `no answer in ${TIMEOUTS.commit / 60_000} minutes`
         : this.lost ? `the link went before the answer (${this.lost.message})` : null;
@@ -734,10 +734,6 @@ export class ControlLink {
   async uninstall(purge: boolean, onProgress?: OnProgress): Promise<{ message: string; uninstalled?: Uninstalled }> {
     const r = await this.ok({ $case: "uninstall", value: { purge } }, "uninstall", TIMEOUTS.uninstall, onProgress);
     return { message: r.message, uninstalled: reply(r, "uninstalled") };
-  }
-
-  leaveRam(onProgress?: OnProgress): Promise<Done> {
-    return this.ending({ $case: "leaveRam", value: {} }, tr("leave the RAM try"), TIMEOUTS.stop, onProgress);
   }
 
   /** The running session switches to the installed version (its tgd hands over when tgd changed). */

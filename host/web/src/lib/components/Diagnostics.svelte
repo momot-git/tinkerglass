@@ -6,7 +6,7 @@
   import { t } from "#web/i18n.svelte.ts";
   import { diagnostics } from "#web/diagnostics.svelte.ts";
   import Icon from "./Icon.svelte";
-  import Message from "./Message.svelte";
+  import ErrorNote from "./ErrorNote.svelte";
   import UsbClaimNote from "./UsbClaimNote.svelte";
 
   let copied = $state(false);
@@ -109,11 +109,7 @@
     {/if}
 
     {#if diagnostics.error}
-      <div class="note bad" role="alert">
-        <Icon name="alert" />
-        <strong>{t("The scan failed")}</strong>
-        <Message text={diagnostics.error} />
-      </div>
+      <ErrorNote title={t("The scan failed")} text={diagnostics.error} />
     {/if}
   </div>
 
@@ -229,7 +225,7 @@
           {/if}
         {/if}
         {#if diagnostics.removeFailed && app.claimError !== null}<UsbClaimNote />{/if}
-        {#if diagnostics.removeFailed && app.error}<div class="note bad" role="alert"><Icon name="alert" /><strong>{t("Uninstall failed")}</strong><Message text={app.error} /></div>{/if}
+        {#if diagnostics.removeFailed && app.error}<ErrorNote title={t("Uninstall failed")} text={app.error} />{/if}
       </div>
     {/if}
 

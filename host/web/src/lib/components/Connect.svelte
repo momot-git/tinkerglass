@@ -39,7 +39,7 @@
     <div class="note info" role="status">
       <Icon name="info" />
       <strong>{t("No device chosen")}</strong>
-      <span>{t("Goggles not in the list? Check that they are switched on and the USB cable is plugged in, then try again.")}</span>
+      <span>{t("Goggles not in the list? Check that they are switched on and connected with a suitable USB data cable (see below), then try again.")}</span>
     </div>
   {/if}
 
@@ -75,6 +75,17 @@
 
   {#if !connecting}
     <div class="help">
+      <details open={app.noneChosen}>
+        <summary>{t("USB cable: USB-A to USB-C is the safest choice")}</summary>
+        <p class="small">{t("USB-C ports can take either role, so over a USB-C to USB-C cable the goggles may become the USB host, with this {device} as the device. Then they don't show up in the list. A USB-A to USB-C data cable (not a charge-only one) avoids that: the USB-A end is always the host.", { device: mobile ? t("phone") : t("computer") })}</p>
+        {#if mobile}
+          <p class="small">{t("Connect its USB-A plug to the phone through a USB-C (OTG) adapter with a USB-A socket.")}</p>
+        {:else}
+          <p class="small">{t("Only USB-C ports on this computer? Plug the cable's USB-A end into a USB-C adapter with a USB-A socket.")}</p>
+          <p class="small">{t("Only have a USB-C to USB-C cable? Turn on")} <b>OTG Wired Connection</b> {t("in the goggles under Settings → About, and turn it off again before you fly.")}</p>
+        {/if}
+        <p class="small">{t("The Goggles 3 port is USB 2.0, so a faster cable (USB 3, 5 Gbit/s or more) makes no difference.")}</p>
+      </details>
       {#if !mobile && app.claimError === null}
         <details>
           <summary>{t("Windows: the goggles don't show up in the list")}</summary>

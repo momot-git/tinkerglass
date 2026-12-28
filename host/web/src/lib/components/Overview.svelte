@@ -14,6 +14,7 @@
   import SystemStats from "./SystemStats.svelte";
   import ModCard from "./ModCard.svelte";
   import Working from "./Working.svelte";
+  import ErrorNote from "./ErrorNote.svelte";
   import type { Manifest } from "#core/mod/manifest.ts";
   import { readInstalledMods, type InstalledMods } from "#core/mod/installed.ts";
   import { formatKb, sdCard, type SystemInfo } from "#core/sysinfo.ts";
@@ -21,19 +22,13 @@
 
   const s = $derived(app.status);
   const installedDir = $derived(app.status?.dir);
-  const installedRam = $derived(!!app.status?.ram);
   let marketplace = $state<InstalledMods | null>(null);
   let marketplaceError = $state("");
-  let marketKey = "";
   $effect(() => {
     const g = app.g, dir = installedDir;
-    const key = `${dir ?? ""}:${installedRam ? 1 : 0}`;
-    if (!g || !dir) return;   // keep the last snapshot: the scan panel stops on unmount
-    if (key !== marketKey) {
-      marketKey = key;
-      marketplace = null;
-      marketplaceError = "";
-    }
+    marketplace = null;
+    marketplaceError = "";
+    if (!g || !dir) return;
     let active = true;
     const read = readInstalledMods(g);
     read.then((snapshot) => {
@@ -54,7 +49,7 @@
       ...m, manifest: marketplace?.mods.find((item) => item.id === m.id)?.release?.manifest ??
         marketplace?.mods.find((item) => item.id === m.id)?.local?.meta.manifest ??
         app.bundle?.meta.mods.find((b) => b.manifest.id === m.id)?.manifest,
-    })),
+    })).sort((a, b) => (a.manifest?.name ?? a.id).localeCompare(b.manifest?.name ?? b.id)),
   );
   let selectedId = $state<string | null>(null);
   let dirtyMods = $state<Record<string, boolean>>({});
@@ -73,25 +68,16 @@
     void goto(resolve("/app/install"));
   };
   const without = (_id: string) => { openInstall("install"); };
-  // Installed from this bundle: the bundle carries the fork's own mod changes, so go straight
-  // from it; the marketplace plan would replace those local mods with catalog releases.
-  const fromBundle = $derived(!!marketplace && marketplace.mods.length > 0 && marketplace.mods.every((mod) => !!mod.local));
   // a full install of the installed mods (a new version, switched as a whole: no half-updated mix)
-  const update = (ram: boolean) => {
-    if (installedMods.length && !fromBundle) openInstall("marketplace");
-    else {
-      // platformUpdateFor leaves independently installed mods out; local bundle mods stay in.
-      const selection = installedMods.length
-        ? app.selection().filter((id) => app.bundle?.meta.mods.some((m) => m.manifest.id === id))
-        : app.update?.selection ?? app.selection();
-      void app.install(selection, { ram });
-    }
+  const update = () => {
+    if (installedMods.length) openInstall("marketplace");
+    else void app.install(app.update?.selection ?? app.selection());
   };
   const upd = $derived(app.update);
   const down = $derived(upd ? null : app.downgrade);
-  const downgrade = (ram: boolean) => {
+  const downgrade = () => {
     if (installedMods.length) openInstall("marketplace");
-    else void app.install(app.downgrade?.selection ?? app.selection(), { ram, downgrade: true });
+    else void app.install(app.downgrade?.selection ?? app.selection(), { downgrade: true });
   };
   // a crash notice can be dismissed; it comes back only for a different crash
   const dismissedKey = "tg.crash.dismissed";
@@ -112,7 +98,7 @@
 </script>
 
 <div class="stack">
-  <div class="card status {phase}">
+  <div class="card toned status {phase}">
     <div class="row between">
       <div class="lead">
         <span class="state"><span class="dot" class:live={phase === "running"}></span></span>
@@ -120,7 +106,7 @@
           <h2>{t(titles[phase])}</h2>
           <p class="muted">
             {#if phase === "lost"}{t("The page lost its connection to the goggles (the cable, the USB port, or another program took them over). This page picks them up again by itself once they are back. If the goggles were switched off and on, click Reconnect.")}
-            {:else if phase === "running"}{#if s?.ram}{t("Find them in the goggles' menu until the goggles restart (this is a try).")}{:else if app.bootState === "on"}{t("Find them in the goggles' menu, now and after every power-on.")}{:else}{t("Find them in the goggles' menu until you switch the goggles off.")}{/if}
+            {:else if phase === "running"}{t(app.bootState === "on" ? "Find them in the goggles' menu, now and after every power-on." : "Find them in the goggles' menu until you switch the goggles off.")}
             {:else if phase === "starting"}{t("The goggles' menu is restarting with the mods.")}
             {:else if phase === "paused"}{t("Start at power-on is set to never")} (<code>tg boot never</code>): {t("no mods start, here or at power-on.")}
             {:else}{t("The goggles show their normal menu. Start the mods to use them.")}{/if}
@@ -149,9 +135,7 @@
     {#if app.finalCheck && app.progress}<Working slim />{/if}
     <div class="chips">
       <span class="chip" class:warn={!fwOk}><Icon name={fwOk ? "check" : "alert"} size={15} /> {fwOk ? t("Firmware {version}", { version: app.fw?.version ?? t("unknown") }) : t("Firmware {version} · untested", { version: app.fw?.version ?? t("unknown") })}</span>
-      <span class="chip"><Icon name="chip" size={15} /> tinkerglass {s?.version ?? ""}{s?.ram ? t(" · try") : ""}{#if s?.ram}
-          <button class="link" onclick={app.endTry} disabled={!!app.busy}
-            title={t("Ends the temporary install now, as a restart would: the stock UI comes back and the installed version on the goggles is current again.")}>{t("End try")}</button>{/if}</span>
+      <span class="chip"><Icon name="chip" size={15} /> tinkerglass {s?.version ?? ""}</span>
       {#if s?.battery}
         {@const b = s.battery}
         {@const temp = (b.temp_c10 / 10).toFixed(1)}
@@ -181,18 +165,14 @@
   {#if app.progress && app.op && (app.op.kind === "restart" || app.op.kind === "save")}<Working compact />{/if}
 
   {#if s?.last_crash && s.last_crash !== dismissed && !app.running && !app.busy}
-    <div class="note bad">
-      <Icon name="alert" />
-      <strong>{t("The mods stopped after a crash.")}</strong>
-      <span class="small mono">{s.last_crash}</span>
+    <ErrorNote title={t("The mods stopped after a crash.")} text={s.last_crash} report ondismiss={dismissCrash}>
       {#if app.suspect && !app.suspect.startsWith("core") && app.suspect !== "loader"}
         <div class="row">
           <span>{t("Most likely cause:")} <strong>{app.suspect}</strong>.</span>
-          <button onclick={() => without(app.suspect!)} disabled={!!app.busy}>{t("Reinstall without it")}</button>
+          <button class="small" onclick={() => without(app.suspect!)} disabled={!!app.busy}><Icon name="refresh" size={16} /> {t("Reinstall without it")}</button>
         </div>
       {/if}
-      <div><button class="ghost" onclick={dismissCrash}>{t("Dismiss")}</button></div>
-    </div>
+    </ErrorNote>
   {/if}
 
   {#if upd}
@@ -201,18 +181,10 @@
       <div class="upd-head">
         <div class="upd-copy">
           <strong>{upd.from !== upd.to ? t("Update available: {from} → {to}", { from: upd.from, to: upd.to }) : t("Update available")}</strong>
-          {#if installedMods.length && fromBundle}
-            <span>{app.bootState === "on" ? t("Everything is installed anew, as one piece. Your settings and start at power-on stay as they are.") : t("Everything is installed anew, as one piece. Your settings stay as they are.")}</span>
-            <div class="row">
-              <button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Update")}</button>
-              {#if app.backend.ram}<button onclick={() => update(true)} disabled={!!app.busy}><Icon name="play" size={18} /> {t("Try until restart")}</button>{/if}
-            </div>
-          {:else if installedMods.length}
-            <span>{app.backend.ram ? t("Review the update and choose a permanent install or a try.") : t("Review the update before it is installed.")}</span>
-          {/if}
+          {#if installedMods.length}<span>{t("Review the update before it is installed.")}</span>{/if}
         </div>
-        {#if installedMods.length && !fromBundle}
-          <button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Review update")}</button>
+        {#if installedMods.length}
+          <button class="primary" onclick={update} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Review update")}</button>
         {/if}
       </div>
       {#if upd.changed.length || upd.core}
@@ -222,15 +194,9 @@
         </ul>
       {/if}
       {#if upd.gone.length}<span>{IS_DEV ? t("Not in this version any more:") : t("Not in this version any more, so the update removes it:")} <strong>{upd.gone.join(", ")}</strong>.</span>{/if}
-      {#if installedMods.length}{:else if IS_DEV}
-        <span>{app.bootState === "on" ? t("Try runs this version until the goggles restart; the installed version comes back afterwards. A persistent update replaces the installed version and keeps start at power-on.") : t("Try runs this version until the goggles restart; the installed version comes back afterwards. A persistent update replaces the installed version.")}</span>
-        <div class="row">
-          <button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Update permanently")}</button>
-          {#if app.backend.ram}<button onclick={() => update(true)} disabled={!!app.busy}><Icon name="play" size={18} /> {t("Try until restart")}</button>{/if}
-        </div>
-      {:else}
-        <span>{app.bootState === "on" ? t("Everything is installed anew, as one piece. Your settings and start at power-on stay as they are.") : t("Everything is installed anew, as one piece. Your settings stay as they are.")}</span>
-        <div><button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Update")}</button></div>
+      {#if !installedMods.length}
+        <span>{t(app.bootState === "on" ? "Everything is installed anew, as one piece. Your settings and start at power-on stay as they are." : "Everything is installed anew, as one piece. Your settings stay as they are.")}</span>
+        <div class="row"><button class="primary" onclick={update} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Update")}</button></div>
       {/if}
     </div>
   {/if}
@@ -246,13 +212,12 @@
         </ul>
       {/if}
       {#if down.gone.length}<span>{t("Not in this version:")} <strong>{down.gone.join(", ")}</strong>. {t("It is left out; its settings stay on the goggles.")}</span>{/if}
-      <span>{t("Developer mode only. Installed like an update (a new version directory, checked and switched as a whole). A permanent downgrade that fails its health check is rolled back to the installed version. A try until restart returns to the installed version after restart. Newer settings that the older version does not know are ignored.")}</span>
+      <span>{t("Developer mode only. Installed like an update (a new version directory, checked and switched as a whole). A downgrade that fails its health check is rolled back to the installed version. Newer settings that the older version does not know are ignored.")}</span>
       <div class="row">
         {#if installedMods.length}
-          <button class="danger" onclick={() => downgrade(false)} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Review downgrade")}</button>
+          <button class="danger" onclick={downgrade} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Review downgrade")}</button>
         {:else}
-          {#if app.backend.ram}<button onclick={() => downgrade(true)} disabled={!!app.busy}><Icon name="play" size={18} /> {t("Try until restart")}</button>{/if}
-          <button class="danger" onclick={() => downgrade(false)} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Downgrade permanently")}</button>
+          <button class="danger" onclick={downgrade} disabled={!!app.busy}><Icon name="download" size={18} /> {t("Downgrade permanently")}</button>
         {/if}
       </div>
     </div>
@@ -341,13 +306,11 @@
 
 <style>
   /* the phase's colour: a stripe on the left and a wash from the top left corner */
-  .status { --tone: var(--line-strong); padding: 24px 24px 24px 29px; gap: 18px; position: relative; overflow: hidden; box-shadow: var(--shadow-lg);
-    background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tone) 13%, transparent), transparent 55%), var(--surface); }
-  .status::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--tone); }
-  .status.running { --tone: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, var(--line)); }
-  .status.starting { --tone: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+  .status { gap: 18px; }
+  .status.running { --tone: var(--ok); }
+  .status.starting { --tone: var(--accent); }
   .status.starting::before { background: var(--grad); }
-  .status.paused, .status.lost { --tone: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, var(--line)); }
+  .status.paused, .status.lost { --tone: var(--warn); }
   .lost .state { background: var(--warn-soft); color: var(--warn); }
   .lead { display: flex; gap: 16px; align-items: center; min-width: 0; flex: 1 1 320px; }
   .state { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; flex: none; background: var(--surface-2); color: var(--muted); }
@@ -405,6 +368,5 @@
     .lead { gap: 12px; align-items: flex-start; }
     .acts { width: 100%; }
     .acts button { flex: 1; }
-    .status { padding: 18px 18px 18px 23px; }
   }
 </style>

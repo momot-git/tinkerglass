@@ -33,14 +33,13 @@
   let destroyed = false;
   let closing = Promise.resolve();
   let connection = app.g;
-  let ram = app.status?.ram;
   let panelLocale = i18n.locale;
 
   const liveMods: string[] = import.meta.env.DEV ? JSON.parse(import.meta.env.VITE_TG_LIVE_PANELS || "[]") : [];
   const liveMod = $derived(!!mod.local && liveMods.includes(mod.id));
 
   function current() {
-    if (!connection || app.g !== connection || app.status?.dir !== snapshot.dir || app.status.ram !== ram)
+    if (!connection || app.g !== connection || app.status?.dir !== snapshot.dir)
       throw new Error(t("the installed mod or connection changed"));
     return connection;
   }
@@ -72,7 +71,6 @@
     loading = true;
     error = "";
     connection = app.g;
-    ram = app.status?.ram;
     try {
       await pending;
       if (destroyed || token !== request) return;
@@ -224,8 +222,8 @@
   }
 
   $effect(() => {
-    const g = app.g, dir = app.status?.dir, mode = app.status?.ram;
-    if (g !== connection || dir !== snapshot.dir || mode !== ram)
+    const g = app.g, dir = app.status?.dir;
+    if (g !== connection || dir !== snapshot.dir)
       void close().catch((e) => { error = String(e); });
   });
   $effect(() => {
@@ -271,7 +269,7 @@
       srcdoc={html} onload={loaded} style:height="{height}px"></iframe>
   {/if}
   {#if restartConfirm}
-    <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="panel-restart-title">
+    <div class="note warn" role="alertdialog" aria-modal="true" aria-labelledby="panel-restart-title">
       <strong id="panel-restart-title">{t("Restart the goggles' UI?")}</strong>
       <span class="small muted">{t("Restart to apply {name}'s saved data.", { name: release ? modName(release.manifest) : mod.id })}</span>
       <div class="row">
@@ -288,5 +286,4 @@
   iframe { width: 100%; border: 0; display: block; }
   /* laid out at a realistic size but out of flow until the first height arrives, so the page doesn't jump */
   iframe.pending { position: absolute; visibility: hidden; pointer-events: none; }
-  .confirm { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 </style>

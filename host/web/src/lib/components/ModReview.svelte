@@ -5,13 +5,11 @@
   import { t } from "#web/i18n.svelte.ts";
   import { capabilityLabel, modName, modText } from "#web/mod-text.ts";
 
-  let { prepared, localIds = [], trustedIds = [], currentVersion = null, downgrade = false, endsTry = false }: {
+  let { prepared, localIds = [], trustedIds = [], currentVersion = null, downgrade = false }: {
     prepared: LocalPlan | MarketplacePlan; localIds?: string[]; trustedIds?: string[];
     /** tinkerglass' version on the goggles, null when it is not installed */
     currentVersion?: string | null;
     downgrade?: boolean;
-    /** a temporary install is running: a persistent install ends it first */
-    endsTry?: boolean;
   } = $props();
   const platform = $derived(platformAction(currentVersion, prepared.plan.version, downgrade));
   const platformLabels = { install: "Install", keep: "Keep", update: "Update", downgrade: "Downgrade" };
@@ -41,7 +39,7 @@
     <div class="versions">
       <span><span class="muted small">{t("Current")}</span> {currentVersion ?? t("Not installed")}</span>
       <span aria-hidden="true">→</span>
-      <span><span class="muted small">{t("Planned")}</span> {prepared.plan.version}</span>
+      <span><span class="muted small">{t("New")}</span> {prepared.plan.version}</span>
     </div>
   </li>
 {/snippet}
@@ -57,13 +55,13 @@
     <div class="versions">
       <span><span class="muted small">{t("Current")}</span> {change.from?.version ?? t("Not installed")}</span>
       <span aria-hidden="true">→</span>
-      <span><span class="muted small">{t("Planned")}</span> {change.to?.version ?? t("Removed")}</span>
+      <span><span class="muted small">{t("New")}</span> {change.to?.version ?? t("Removed")}</span>
     </div>
     {#if change.to?.capabilities.length}<p class="small"><strong>{t("Declared behavior:")}</strong> {change.to.capabilities.map(capabilityLabel).join("; ")}</p>{/if}
     {#if change.to?.panel}<p class="small muted">{t("Includes a web panel")}</p>{/if}
     <details>
       <summary>{t("Source and verification")}</summary>
-      {#each [{ label: "Current", value: change.from }, { label: "Planned", value: change.to }] as item (item.label)}
+      {#each [{ label: "Current", value: change.from }, { label: "New", value: change.to }] as item (item.label)}
         {#if item.value}
           <div class="source">
             <strong>{t(item.label)}</strong>
@@ -71,7 +69,7 @@
               <span>{item.value.identity.source} · {item.value.identity.tag}</span>
               <code>sha256:{item.value.identity.sha256}</code>
             {:else if item.value.localSha256}
-              <span>{item.label === "Planned" && localIds.includes(change.id) ? t("Local directory") : t("Local archive")}</span><code>sha256:{item.value.localSha256}</code>
+              <span>{item.label === "New" && localIds.includes(change.id) ? t("Local directory") : t("Local archive")}</span><code>sha256:{item.value.localSha256}</code>
             {:else}
               <span>{item.label === "Current" ? t("Legacy or local source unknown") : t("Local directory")}</span>
             {/if}
@@ -84,7 +82,7 @@
 
 <div class="review">
   <div class="review-header">
-    <div><span class="eyebrow">{t("Prepared plan")}</span><h3>{t("Confirm changes")}</h3></div>
+    <div><span class="eyebrow">{t("Review")}</span><h3>{t("What changes")}</h3></div>
     <span class="small muted mono">{prepared.plan.dir}</span>
   </div>
   {#if warnings.experimental.length}
@@ -101,19 +99,8 @@
       <span>{t(warnings.untrusted.length === 1 ? "{mods} does not come from the tinkerglass organization or a maintainer. Review their sources; mods run with device privileges." : "{mods} do not come from the tinkerglass organization or a maintainer. Review their sources; mods run with device privileges.", { mods: warnings.untrusted.map(modText).join(", ") })}</span>
     </div>
   {/if}
-  {#if endsTry || platform !== "keep" || changed.length}
-    <ul class="changes" aria-label={t("Planned changes")}>
-      {#if endsTry}
-        <li class="change">
-          <div class="change-head">
-            <div class="title"><strong>{t("Temporary install")}</strong><span class="small muted">{t("first step")}</span></div>
-            <span class="pill warn">{t("End")}</span>
-          </div>
-          <p class="small muted">
-            {t("Installing persistently first ends the running temporary install: the stock UI returns, then this plan is applied. If the install fails, the goggles keep what was on them before the temporary install.")}
-          </p>
-        </li>
-      {/if}
+  {#if platform !== "keep" || changed.length}
+    <ul class="changes" aria-label={t("Changes")}>
       {#if platform !== "keep"}{@render platformCard()}{/if}
       {#each changed as change (change.id)}{@render modChange(change)}{/each}
     </ul>

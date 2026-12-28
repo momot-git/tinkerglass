@@ -1,14 +1,13 @@
 <script lang="ts">
   // Install (or change the mods): the mods to choose from, already ticked as recommended,
-  // one primary action, Install. "Try" (until the goggles restart) is the secondary one; on
-  // previews it is also offered over an installed version.
+  // one primary action, Install.
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { app, localModIds } from "#web/app.svelte.ts";
+  import { app } from "#web/app.svelte.ts";
   import { isAlpha, isCore, modMaturity, requiredIds, supportsFirmware, supportsPlatform, type Manifest } from "#core/mod/manifest.ts";
   import { installsEnforcing } from "#core/selinux.ts";
   import { targetPlatform } from "#core/contract.ts";
-  import { IS_DEV, PREVIEW_PR, SOURCE } from "#web/site.ts";
+  import { IS_DEV, PREVIEW_PR, SITE_URL, SOURCE } from "#web/site.ts";
   import { t } from "#web/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
   import { modIcon } from "#web/mod-icons.ts";
@@ -49,10 +48,11 @@
     chosen = on ? [...new Set([...chosen, id])] : chosen.filter((x) => x !== id);
   }
   const selection = $derived([...new Set([...chosen, ...required.keys()])]);
-  const go = (ram: boolean) => app.install(selection, { ram });
+  const go = () => app.install(selection);
 </script>
 
-{#if localModIds.length || app.status?.mods?.some((mod) => mod.kind !== "core") ||
+<!-- a dev server's local checkouts are chosen in the catalogue -->
+{#if import.meta.env.DEV || app.status?.mods?.some((mod) => mod.kind !== "core") ||
     (app.bundle && !app.bundle.meta.mods.some((mod) => !isCore(mod.manifest.id)))}
   <MarketplaceInstall />
 {:else}
@@ -61,7 +61,7 @@
     <div class="note plain">
       <Icon name="info" />
       <strong>{t("Support for these goggles is experimental.")}</strong>
-      <span>{t('There is no "Try" on them: an install stays until you uninstall it. If the new version does not start, the previous one comes back by itself.')}</span>
+      <span>{t("If the new version does not start, the previous one comes back by itself.")}</span>
     </div>
   {/if}
   {#if !reinstall}
@@ -77,11 +77,11 @@
     </div>
     <p class="muted">
       {#if preview}
-        {IS_DEV ? t("This development build may be unstable.") : t("This is a preview of unreviewed code.")} {t('"Try" runs it until the goggles restart; nothing stays on them.')}
+        {IS_DEV ? t("This development build may be unstable.") : t("This is a preview of unreviewed code.")} {t("Installing replaces the version on the goggles;")} <a href={SITE_URL}>tinkerglass.org</a> {t("installs the release again.")}
       {:else if reinstall}
         {t("The goggles' menu restarts once with the new choice. Your settings stay.")}
       {:else}
-        {t("The mods start right away and appear in the goggles' menu. They run until you switch the goggles off; you can make them start by themselves afterwards.")}
+        {t("The mods start right away and appear in the goggles' menu. Until you turn on start at power-on in the overview, a restart brings back the stock goggles.")}
       {/if}
     </p>
 
@@ -122,14 +122,12 @@
 
     <InstallSpace mods={selection} />
     <div class="row actions">
-      <button class="primary big" onclick={() => go(false)} disabled={blocked}>
+      <button class="primary big" onclick={go} disabled={blocked}>
         <Icon name="download" /> {reinstall
           ? (selected === 1 ? t("Install {count} mod", { count: selected }) : t("Install {count} mods", { count: selected }))
           : t("Install")}
       </button>
       {#if reinstall}<button class="ghost" onclick={() => { app.screen = "overview"; void goto(resolve("/app")); }} disabled={!!app.busy}>{t("Cancel")}</button>{/if}
-      <!-- not when installed (outside previews): a try would hide the installed mods until the next restart -->
-      {#if (!reinstall || preview) && app.backend.ram}<button class="big ghost" onclick={() => go(true)} disabled={blocked}>{t("Just try it (until restart)")}</button>{/if}
     </div>
     <p class="small muted">{t("{selected} of {total} selected. The display and menu services come with every install.", { selected: selected - hidden, total: mods.length })}</p>
   </div>
