@@ -97,7 +97,7 @@
   {:else if detail && manifest}
     <header class="card hero">
       {#if detail.source && detail.tag && detail.digest && manifest.images?.length}
-        <div class="screenshots"><ImageCarousel name={manifest.name}
+        <div class="screenshots"><ImageCarousel name={modName(manifest)}
           images={proxiedImageUrls(detail.source, detail.tag, manifest.id, detail.digest, manifest.images)} /></div>
       {/if}
       <div class="title">

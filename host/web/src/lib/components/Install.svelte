@@ -9,6 +9,7 @@
   import { targetPlatform } from "#core/contract.ts";
   import { IS_DEV, PREVIEW_PR, SITE_URL, SOURCE } from "#web/site.ts";
   import { t } from "#web/i18n.svelte.ts";
+  import { modName, modSummary } from "#web/mod-text.ts";
   import Icon from "./Icon.svelte";
   import { modIcon } from "#web/mod-icons.ts";
   import InstallSpace from "./InstallSpace.svelte";
@@ -29,7 +30,7 @@
     const byId = new Map((app.bundle?.meta.mods ?? []).map((m) => [m.manifest.id, m.manifest]));
     const out = new Map<string, string>();
     const add = (m: Manifest | undefined) => {
-      for (const r of m ? requiredIds(m) : []) if (!isCore(r) && !out.has(r)) { out.set(r, m!.name); add(byId.get(r)); }
+      for (const r of m ? requiredIds(m) : []) if (!isCore(r) && !out.has(r)) { out.set(r, modName(m)); add(byId.get(r)); }
     };
     for (const id of chosen) add(byId.get(id));
     return out;
@@ -95,10 +96,10 @@
             <input type="checkbox" checked={on} disabled={!!needed} onchange={(e) => toggle(x.id, e.currentTarget.checked)} />
             <span class="mico"><Icon name={modIcon(x.id)} size={22} /></span>
             <span class="body">
-              <span class="name"><strong>{x.name}</strong>
+              <span class="name"><strong>{modName(x)}</strong>
                 {#if x.default}<span class="pill accent">{t("Recommended")}</span>{/if}
                 {#if modMaturity(x) !== "stable"}<span class="pill warn">{t(modMaturity(x)).toUpperCase()}</span>{/if}</span>
-              <span class="muted small">{x.summary}</span>
+              <span class="muted small">{modSummary(x)}</span>
               {#if needed}<span class="small">{t("Required by {mod}: installed with it.", { mod: needed })}</span>{/if}
               {#if x.schema === 3 && (!app.fw?.version || !supportsFirmware(x, platform, app.fw.version))}
                 <span class="small warn">{t("Requires platform / firmware: {list}.", { list: Object.entries(x.platforms).map(([p, range]) => `${p} ${range}`).join(", ") })}</span>

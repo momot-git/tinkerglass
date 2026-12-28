@@ -10,6 +10,7 @@
   import Developer from "./Developer.svelte";
   import Icon from "./Icon.svelte";
   import { modIcon } from "#web/mod-icons.ts";
+  import { modName } from "#web/mod-text.ts";
   import Logs from "./Logs.svelte";
   import SystemStats from "./SystemStats.svelte";
   import ModCard from "./ModCard.svelte";
@@ -49,7 +50,7 @@
       ...m, manifest: marketplace?.mods.find((item) => item.id === m.id)?.release?.manifest ??
         marketplace?.mods.find((item) => item.id === m.id)?.local?.meta.manifest ??
         app.bundle?.meta.mods.find((b) => b.manifest.id === m.id)?.manifest,
-    })).sort((a, b) => (a.manifest?.name ?? a.id).localeCompare(b.manifest?.name ?? b.id)),
+    })).sort((a, b) => (modName(a.manifest) || a.id).localeCompare(modName(b.manifest) || b.id)),
   );
   let selectedId = $state<string | null>(null);
   let dirtyMods = $state<Record<string, boolean>>({});
@@ -241,7 +242,7 @@
                 onclick={() => (selectedId = m.id)}>
                 <span class="mod-ico"><Icon name={modIcon(m.manifest?.id ?? m.id)} size={18} /></span>
                 <span class="mod-meta">
-                  <span class="mod-name">{m.manifest?.name ?? m.id}</span>
+                  <span class="mod-name">{modName(m.manifest) || m.id}</span>
                   <span class="mod-ver muted">{marketplace?.mods.find((item) => item.id === m.id)?.incompatible ? t("{version} · incompatible", { version: m.version }) : m.version}</span>
                 </span>
                 {#if dirtyMods[m.id]}
