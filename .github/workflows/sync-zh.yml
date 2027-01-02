@@ -1,12 +1,7 @@
 name: Sync Chinese mirror
 
 on:
-  repository_dispatch:
-    types: [zh-updated]
-  schedule:
-    - cron: "*/5 * * * *"
-  push:
-    branches: [main]
+  # Paused: automatic sync/build/deploy disabled. Run manually from the Actions tab when needed.
   workflow_dispatch:
 
 permissions:
